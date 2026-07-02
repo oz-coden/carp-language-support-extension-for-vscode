@@ -1,0 +1,54 @@
+{
+  "name": "carp",
+  "displayName": "Carp",
+  "description": "Carp language support",
+  "publisher": "oz-coden",
+  "version": "0.0.1",
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "onLanguage:carp"
+  ],
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "engines": {
+    "vscode": "^1.125.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "carp",
+        "aliases": [
+          "Carp",
+          "carp"
+        ],
+        "extensions": [
+          ".carp"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "carp",
+        "scopeName": "source.carp",
+        "path": "./syntaxes/carp.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "carp",
+        "path": "./snippets/carp.json"
+      }
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.0",
+    "@types/vscode": "^1.125.0",
+    "typescript": "^6.0.3"
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "Define Function": {
+    "prefix": "defn",
+    "body": [
+      "(defn ${1:name} [${2:args}]",
+      "\t$0)"
+    ],
+    "description": "Create a new function definition"
+  },
+  "While Loop": {
+    "prefix": "while",
+    "body": [
+      "(while ${1:condition}",
+      "\t$0)"
+    ],
+    "description": "Create a while loop"
+  },
+  "For Loop": {
+    "prefix": "for",
+    "body": [
+      "(for [${1:i} ${2:0} ${3:10}]",
+      "\t$0)"
+    ],
+    "description": "Create a for loop"
+  },
+  "Let Binding": {
+    "prefix": "let",
+    "body": [
+      "(let [${1:name} ${2:value}]",
+      "\t$0)"
+    ],
+    "description": "Create a let binding"
+  },
+  "If Statement": {
+    "prefix": "if",
+    "body": [
+      "(if ${1:condition}",
+      "\t${2:true-branch}",
+      "\t${3:false-branch})"
+    ],
+    "description": "Create an if statement"
+  }
+}
