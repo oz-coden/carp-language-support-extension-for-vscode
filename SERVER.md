@@ -1,6 +1,6 @@
 # Carp Language Server
 
-Carp 向けの言語サーバーです。VS Code 拡張と同じ解析処理を、標準入出力に対応する LSP クライアントから利用できます。[English setup](#english-setup) · [Carp Language Tools](https://github.com/oz-coden/carp-language-tools) · [Carp 日本語ドキュメント](https://github.oz-coden.com/carp-language-documents-for-japanese/)
+Carp 向けの言語サーバーです。VS Code 拡張と同じ解析処理を、標準入出力に対応する LSP クライアントから利用できます。[English setup](#english-setup) · [Carp Language Tools](https://github.com/oz-coden/carp-language-tools) · [Carp 日本語ドキュメント](https://github.oz-coden.com/carp-docs-ja/)
 
 ## 起動
 
@@ -15,7 +15,7 @@ Carp 向けの言語サーバーです。VS Code 拡張と同じ解析処理を�
 node /path/to/carp-language-server/dist/server.cjs --stdio
 ```
 
-言語 ID は `carp`、拡張子は `.carp` です。複数のファイルを参照するときはプロジェクトのディレクトリをワークスペースのルートに指定してください。標準 API の定義ジャンプでは同梱の JSON の該当行を開きます。Web 版の [標準 API 一覧](https://github.oz-coden.com/carp-language-documents-for-japanese/api/core/index.html) でも型や使用例を確認できます。
+言語 ID は `carp`、拡張子は `.carp` です。複数のファイルを参照するときはプロジェクトのディレクトリをワークスペースのルートに指定してください。標準 API の定義ジャンプでは同梱の JSON の該当行を開きます。Web 版の [標準 API 一覧](https://github.oz-coden.com/carp-docs-ja/api/core/index.html) でも型や使用例を確認できます。
 
 ### Neovim 0.11 の設定例
 
@@ -42,7 +42,7 @@ vim.api.nvim_create_autocmd('FileType', {
 
 ### コンパイラを利用する場合
 
-通常の起動では Carp 本体を呼び出しません。[Carp のインストール方法](https://github.oz-coden.com/carp-language-documents-for-japanese/docs/Install-JP.html)も参照してください。ファイルを読み込むとコードが実行される場合があります。信頼できるプロジェクトでのみ `--enable-compiler` を起動引数に追加してください。`CARP_DIR` と `PATH` を設定し、実行ファイルを指定する場合は `--carp=/absolute/path/to/carp` を追加します。起動後は [コマンド一覧](#compiler-commands) の操作をクライアントから明示的に実行します。推論結果はファイルの編集やクローズで消えます。
+通常の起動では Carp 本体を呼び出しません。[Carp のインストール方法](https://github.oz-coden.com/carp-docs-ja/docs/Install-JP.html)も参照してください。ファイルを読み込むとコードが実行される場合があります。信頼できるプロジェクトでのみ `--enable-compiler` を起動引数に追加してください。`CARP_DIR` と `PATH` を設定し、実行ファイルを指定する場合は `--carp=/absolute/path/to/carp` を追加します。起動後は [コマンド一覧](#compiler-commands) の操作をクライアントから明示的に実行します。推論結果はファイルの編集やクローズで消えます。
 
 ## English setup
 

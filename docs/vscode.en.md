@@ -75,4 +75,4 @@ Editing or closing the file discards the results. Run inference again after chan
 - **Multiple matches** — With both `(use String)` and `(use Array)`, the name `length` has multiple candidates. Qualify it as `String.length` or `Array.length`.
 - **Rename refused** — Core entries, module names and type names are protected. Rename also stops on conflicts, changes in name resolution and [incomplete workspace searches](../SERVER.md#workspace-limits).
 
-[Japanese guide to Carp](https://github.oz-coden.com/carp-language-documents-for-japanese/) · [Japanese Core API reference](https://github.oz-coden.com/carp-language-documents-for-japanese/api/core/index.html)
+[Japanese guide to Carp](https://github.oz-coden.com/carp-docs-ja/) · [Japanese Core API reference](https://github.oz-coden.com/carp-docs-ja/api/core/index.html)

@@ -57,7 +57,7 @@ Run `npm run package:server` with Python 3.11 or newer on PATH as `python` to cr
 The extension reads only the checked-in JSON files. Regeneration requires Python 3.11 or newer, Git and the pinned Japanese documentation repository. Use a clean checkout in a separate directory.
 
 ```sh
-git clone https://github.com/oz-coden/carp-language-documents-for-japanese.git ../carp-docs
+git clone https://github.com/oz-coden/carp-docs-ja.git ../carp-docs
 git -C ../carp-docs checkout --detach b4a144316cd92cf7ac6369e67e38b38cc9f5b4c6
 python3 scripts/generate_api.py ../carp-docs
 git diff --exit-code -- data

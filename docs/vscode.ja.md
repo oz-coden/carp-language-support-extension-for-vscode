@@ -1,6 +1,6 @@
 # VS Code で Carp を書く
 
-[概要](../README.md) · [English](vscode.en.md) · [ほかのエディター](../SERVER.md) · [Carp 日本語ドキュメント](https://github.oz-coden.com/carp-language-documents-for-japanese/)
+[概要](../README.md) · [English](vscode.en.md) · [ほかのエディター](../SERVER.md) · [Carp 日本語ドキュメント](https://github.oz-coden.com/carp-docs-ja/)
 
 ## 拡張をインストールする
 
@@ -23,7 +23,7 @@
 | 操作 | 確認できること |
 | --- | --- |
 | `Array.` の直後で補完を呼び出す | `length` などのメンバーと説明 |
-| `Array.length` にカーソルを合わせる | 型と使い方。[日本語版の該当項目](https://github.oz-coden.com/carp-language-documents-for-japanese/api/core/Array.html#length)にも移動できます。 |
+| `Array.length` にカーソルを合わせる | 型と使い方。[日本語版の該当項目](https://github.oz-coden.com/carp-docs-ja/api/core/Array.html#length)にも移動できます。 |
 | `Array.length` で F12 | 日英の説明を並べた読み取り専用タブ |
 | 呼び出し側の `count-items` で F12 | 同じファイル内の関数定義 |
 | `count-items` で Shift+F12 / F2 | 参照の一覧 / 定義と呼び出し元のリネーム |
@@ -42,7 +42,7 @@
 
 ## 型推論とマクロ展開
 
-[Carp 本体のインストール](https://github.oz-coden.com/carp-language-documents-for-japanese/docs/Install-JP.html)を済ませ、VS Code を起動する環境で `CARP_DIR` と `PATH` を設定します。Carp はファイルの読み込み時にもコードを評価するため、信頼できるプロジェクトでだけ実行してください。ファイルを開いたり保存したりしてもコンパイラは自動実行されません。
+[Carp 本体のインストール](https://github.oz-coden.com/carp-docs-ja/docs/Install-JP.html)を済ませ、VS Code を起動する環境で `CARP_DIR` と `PATH` を設定します。Carp はファイルの読み込み時にもコードを評価するため、信頼できるプロジェクトでだけ実行してください。ファイルを開いたり保存したりしてもコンパイラは自動実行されません。
 
 次の例を別のファイルに保存します。
 
@@ -75,4 +75,4 @@
 - **複数の候補が出る**　`(use String)` と `(use Array)` があると、`length` に両方の候補が出ます。`String.length` のようにモジュール名を付けてください。
 - **F2 が使えない**　標準 API、型名、モジュール名は対象外です。名前の衝突や参照先の変化を検出した場合も変更を中止します。[検索範囲と制限](../SERVER.md#workspace-limits)を確認してください。
 
-[言語ガイド](https://github.oz-coden.com/carp-language-documents-for-japanese/docs/LanguageGuide-JP.html) · [マクロ](https://github.oz-coden.com/carp-language-documents-for-japanese/docs/Macros-JP.html) · [REPL の使い方](https://github.oz-coden.com/carp-language-documents-for-japanese/docs/HowToRunCode-JP.html) · [標準 API 一覧](https://github.oz-coden.com/carp-language-documents-for-japanese/api/core/index.html)
+[言語ガイド](https://github.oz-coden.com/carp-docs-ja/docs/LanguageGuide-JP.html) · [マクロ](https://github.oz-coden.com/carp-docs-ja/docs/Macros-JP.html) · [REPL の使い方](https://github.oz-coden.com/carp-docs-ja/docs/HowToRunCode-JP.html) · [標準 API 一覧](https://github.oz-coden.com/carp-docs-ja/api/core/index.html)
