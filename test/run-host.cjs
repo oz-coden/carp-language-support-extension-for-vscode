@@ -21,9 +21,14 @@ async function main() {
       '(defn unfinished [x]',
     ].join('\n'));
     const cli = path.join(root, 'mock carp');
-    fs.writeFileSync(cli, '#!/usr/bin/env node\n' +
-      'if (process.argv[2] !== "--check" || process.argv[3] !== "--no-profile") process.exit(2);\n' +
-      'console.log(process.argv[4] + ":3:2 test diagnostic");\n', { mode: 0o755 });
+    fs.writeFileSync(cli, [
+      '#!/usr/bin/env node',
+      'if (process.argv[2] === "--no-profile") {',
+      '  process.stdin.on("data", data => require("node:fs").appendFileSync(__filename + ".input", data));',
+      '} else if (process.argv[2] === "--check" && process.argv[3] === "--no-profile") {',
+      '  console.log(process.argv[4] + ":3:2 test diagnostic");',
+      '} else process.exit(2);',
+    ].join('\n'), { mode: 0o755 });
     await runTests({
       vscodeExecutablePath: process.env.VSCODE_EXECUTABLE_PATH,
       version: process.env.VSCODE_VERSION || 'stable',

@@ -8,6 +8,8 @@ export interface Binding {
   declaration: Span;
   selection: Span;
   signature: string;
+  annotation?: string;
+  documentation?: string;
   scope?: Span;
 }
 type Namespace = Span & { name: string };
@@ -35,6 +37,7 @@ function contains(span: Span, point: number) {
 
 export function collect(source: string, tree: Syntax): Symbols {
   const result: Symbols = { definitions: [], modules: [], imports: [] };
+  const metadata = new Map<string, Pick<Binding, 'annotation' | 'documentation'>>();
   const root = { name: '', start: 0, end: tree.length + 1 };
   const pending = tree.forms.map(form => ({ form, module: root })).reverse();
 
@@ -58,6 +61,20 @@ export function collect(source: string, tree: Syntax): Symbols {
       const id = target?.token.text === '(' && kind === 'type' ? target.children[0] : target;
       const name = atom(id);
       const full = module.name ? module.name + '.' + name : name;
+      if (name && args && (keyword === 'doc' || keyword === 'sig')) {
+        const details = metadata.get(full) ?? {};
+        if (keyword === 'sig') {
+          details.annotation = source.slice(args.start, Math.min(args.end, args.start + 400)).replace(/\s+/g, ' ');
+        } else {
+          // Extract literal documentation only. Carp expressions must never run during editing.
+          const parts = form.children.slice(2).filter(f => f.token.kind === 'string' && !f.token.incomplete);
+          details.documentation = parts.map(f => {
+            const raw = f.token.text;
+            return raw.startsWith('r"') ? raw.slice(2, -1).replaceAll('""', '"') : raw.slice(1, -1);
+          }).join('\n').slice(0, 1600);
+        }
+        metadata.set(full, details);
+      }
       if (kind && name) {
         const last = args && (args.token.text === '[' || keyword === 'register' ||
           keyword === 'definterface') ? args : target;
@@ -91,6 +108,9 @@ export function collect(source: string, tree: Syntax): Symbols {
     for (let i = form.children.length - 1; i >= 0; i--) {
       pending.push({ form: form.children[i], module });
     }
+  }
+  for (const binding of result.definitions) {
+    if (!binding.scope) Object.assign(binding, metadata.get(binding.full));
   }
   return result;
 }

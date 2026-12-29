@@ -19,7 +19,7 @@ VS Code 1.96 以降の拡張機能ビューから「VSIX からのインスト�
 ```
 
 - `Array.` まで入力すると、モジュールのメンバーが候補に出ます。`length` にカーソルを合わせると、型と「配列の長さを取得します。」という説明が表示されます。
-- `count-items` の呼び出しで F12 を押すと定義へ移動します。`Array.length` では日英のリファレンスが別タブに開きます。
+- `count-items` の呼び出しで F12 を押すと定義へ移動します。`Array.length` では日英のリファレンスが別タブに開きます。自分で定義した関数のホバーでは、同じファイルの `sig` と文字列で書いた `doc` も確認できます。
 - 関数名が思い出せないときはコマンドパレットから **Carp: 標準 API を検索** を開き、`配列の長さ` や型の一部を入力します。
 - 「ドキュメントのフォーマット」で行頭のインデントを揃えます。文字列の内容と改行コードは保持します。
 
@@ -40,14 +40,14 @@ VS Code 1.96 以降の拡張機能ビューから「VSIX からのインスト�
 
 - [Carp Core の固定版](https://github.com/carp-lang/Carp/tree/9f6fa9c11989eadc272ec8b10eab6eb873ae0aa5) と [日本語ドキュメント](https://github.com/oz-coden/carp-language-documents-for-japanese/tree/b4a144316cd92cf7ac6369e67e38b38cc9f5b4c6) の48モジュール・グローバル定義2ページを収録しています。全1,259項目のうち、原文に説明のある1,002項目に日英の要約があります。インストール済みの Carp と異なる場合があります。
 - 編集時の診断は括弧と文字列の閉じ忘れなどに限定しています。型検査にはチェックコマンドを使います。
-- 定義の検索はファイル内の変数、引数、モジュールなどを優先します。同じワークスペースフォルダーで開いている Carp ファイルと、検索で見つかる最大200件の `.carp` ファイルを調べます。未読の512 KiBを超えるファイルは読み込みません。マクロ展開や型からの参照先推定には対応していません。
+- 定義の検索はファイル内の変数、引数、モジュールなどを優先します。同じワークスペースフォルダーで開いている Carp ファイルと、検索で見つかる最大200件の `.carp` ファイルを調べます。開いていないファイルは 512 KiB 以下が対象です。マクロ展開や型からの参照先推定には対応していません。
 
 ## English guide
 
 Install the VSIX using **Extensions → Install from VSIX…** in VS Code 1.96 or newer. See the [development guide](vsc-extension-quickstart.md) to build it locally. Open the example above in a `.carp` file.
 
 - Complete members after `Array.`, hover over `Array.length` for the type and description, or use signature help while entering arguments.
-- Use **Go to Definition** on parameters, local bindings and workspace declarations. Core symbols open a read-only bilingual reference. **Carp: Search Core API** searches names, signatures and descriptions offline.
+- Use **Go to Definition** on parameters, local bindings and workspace declarations. Local hovers show explicit `sig` declarations and literal `doc` strings. Core symbols open a read-only bilingual reference. **Carp: Search Core API** searches names, signatures and descriptions offline.
 - **Format Document** adjusts indentation using the editor’s tab settings. Live syntax diagnostics report unmatched delimiters and unfinished strings.
 - Set `carp.documentationLanguage` to `en`, `ja` or `auto`. The default follows the editor locale, with English as the fallback. Command labels follow the VS Code display language.
 

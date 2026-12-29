@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { Catalog, Entry, Language, callAt, keywords, language, links, parameterLabels, qualified } from './catalog';
 import { Syntax, completionSpan, parse, tokenAt } from './syntax';
-import { Symbols, SymbolKind, collect, namespaces, resolve, visible } from './symbols';
+import { Binding, Symbols, SymbolKind, collect, namespaces, resolve, visible } from './symbols';
 
 export const japanese = /^ja(?:-|$)/i.test(vscode.env.language);
 export const ui = (en: string, ja: string) => japanese ? ja : en;
@@ -47,6 +47,13 @@ function description(entry: Entry, lang: Language) {
   return text;
 }
 
+function localDescription(binding: Binding) {
+  const text = new vscode.MarkdownString().appendCodeblock(binding.signature, 'carp');
+  if (binding.annotation) text.appendCodeblock(binding.annotation, 'carp');
+  if (binding.documentation) text.appendText(binding.documentation);
+  return text;
+}
+
 function keyword(name: string, lang: Language) {
   if (Object.hasOwn(keywords, name)) return keywords[name][lang === 'ja' ? 1 : 0];
 }
@@ -75,7 +82,10 @@ export class Assistance implements vscode.CompletionItemProvider, vscode.HoverPr
     for (const [key, binding] of visible(symbols, at)) {
       if (!key.startsWith(span.qualifier)) continue;
       const name = key.slice(span.qualifier.length);
-      if (!name.includes('.')) add(name, kinds[binding.kind], binding.signature);
+      if (!name.includes('.') && name.startsWith(span.prefix)) {
+        add(name, kinds[binding.kind], binding.annotation || binding.signature,
+          binding.documentation || binding.annotation ? localDescription(binding) : undefined);
+      }
     }
     const spaces = span.qualifier ? [span.qualifier.slice(0, -1)] : namespaces(symbols, at);
     for (const ns of spaces) {
@@ -102,7 +112,7 @@ export class Assistance implements vscode.CompletionItemProvider, vscode.HoverPr
     const lang = docsLanguage(doc.uri);
     const range = new vscode.Range(doc.positionAt(t.start), doc.positionAt(t.end));
     const binding = resolve(symbols, t.text, at);
-    if (binding) return new vscode.Hover(new vscode.MarkdownString().appendCodeblock(binding.signature, 'carp'), range);
+    if (binding) return new vscode.Hover(localDescription(binding), range);
     const entry = this.catalog.lookup(t.text, namespaces(symbols, at));
     if (entry) return new vscode.Hover(description(entry, lang), range);
     const hint = keyword(t.text, lang);
@@ -131,7 +141,8 @@ export class Assistance implements vscode.CompletionItemProvider, vscode.HoverPr
       label += ' ' + param;
       return new vscode.ParameterInformation([start, label.length]);
     });
-    const info = new vscode.SignatureInformation(label + ')', entry && description(entry, docsLanguage(doc.uri)));
+    const info = new vscode.SignatureInformation(label + ')',
+      entry ? description(entry, docsLanguage(doc.uri)) : local && localDescription(local));
     info.parameters = parameters;
     const help = new vscode.SignatureHelp();
     help.signatures = [info];

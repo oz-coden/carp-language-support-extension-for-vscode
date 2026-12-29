@@ -94,3 +94,12 @@ test('signature help counts nested expressions as one argument', () => {
   assert.deepEqual(parameterLabels('(copy-map f xs)', ''), ['f', 'xs']);
   assert.deepEqual(parameterLabels('', '(Fn [(Array a) Int] a)'), ['(Array a)', 'Int']);
 });
+
+test('local documentation and explicit signatures stay within their module', () => {
+  const source = '(defmodule Util (doc inc "一つ増やす") (sig inc (Fn [Int] Int)) (defn inc [n] (+ n 1))) (defn inc [n] n)';
+  const symbols = collect(source, parse(source));
+  const member = resolve(symbols, 'Util.inc', source.length);
+  assert.equal(member.documentation, '一つ増やす');
+  assert.equal(member.annotation, '(Fn [Int] Int)');
+  assert.equal(resolve(symbols, 'inc', source.length).documentation, undefined);
+});

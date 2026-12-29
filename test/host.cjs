@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const vscode = require('vscode');
+const fs = require('node:fs');
 const run = (name, ...args) => vscode.commands.executeCommand(name, ...args);
 const pos = (line, column) => new vscode.Position(line, column);
 
@@ -57,6 +58,20 @@ exports.run = async () => {
     await settings.update('executablePath', process.env.CARP_TEST_CLI, vscode.ConfigurationTarget.Global);
     await run('carp.checkFile');
     assert.ok(vscode.languages.getDiagnostics(uri).some(d => d.message === 'test diagnostic' && d.range.start.line === 2));
+    const editor = await vscode.window.showTextDocument(doc);
+    const input = process.env.CARP_TEST_CLI + '.input';
+    assert.ok(!fs.existsSync(input));
+    editor.selection = new vscode.Selection(pos(1, 0), doc.lineAt(1).range.end);
+    await run('carp.sendSelection');
+    const repl = vscode.window.terminals.find(t => t.name === 'Carp REPL');
+    assert.ok(repl, 'REPL started');
+    for (let i = 0; i < 150 && !fs.existsSync(input); i++) {
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.equal(fs.readFileSync(input, 'utf8').trim(), doc.lineAt(1).text);
+    await run('carp.startRepl');
+    assert.equal(vscode.window.terminals.filter(t => t.name === 'Carp REPL').length, 1);
+    repl.dispose();
     const edit = new vscode.WorkspaceEdit();
     edit.insert(uri, pos(8, 0), ';');
     await vscode.workspace.applyEdit(edit);
