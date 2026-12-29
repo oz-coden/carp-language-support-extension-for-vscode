@@ -3,7 +3,7 @@
   "displayName": "Carp Language Support",
   "description": "%description%",
   "publisher": "oz-coden",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "main": "./dist/extension.cjs",
   "activationEvents": [
     "onLanguage:carp"
@@ -14,7 +14,7 @@
     "watch": "node scripts/bundle.cjs --watch",
     "test": "npm run compile && node --test test/*.test.cjs",
     "test:host": "npm run compile && node test/run-host.cjs",
-    "package": "vsce package --no-dependencies --skip-license",
+    "package": "vsce package --no-dependencies --skip-license --githubBranch main",
     "package:server": "npm run compile && python scripts/package_server.py"
   },
   "engines": {
@@ -189,7 +189,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/oz-coden/carp-language-support-extension-for-vscode.git"
+    "url": "https://github.com/oz-coden/carp-language-tools.git"
   },
   "keywords": [
     "Carp",
@@ -203,5 +203,9 @@
       "supported": "limited",
       "description": "%trust%"
     }
+  },
+  "homepage": "https://github.com/oz-coden/carp-language-tools#readme",
+  "bugs": {
+    "url": "https://github.com/oz-coden/carp-language-tools/issues"
   }
 }
