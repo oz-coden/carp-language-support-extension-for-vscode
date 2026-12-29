@@ -8,12 +8,12 @@ npm test
 npm run package
 ```
 
-The package command compiles TypeScript and writes `carp-0.1.0.vsix`. Install it through the Extensions view or run `code --install-extension carp-0.1.0.vsix`. For an interactive development session, run `npm run watch` and press F5 in VS Code.
+The package command compiles TypeScript and writes `carp-0.1.1.vsix`. Install it through the Extensions view or run `code --install-extension carp-0.1.1.vsix`. For an interactive development session, run `npm run watch` and press F5 in VS Code.
 
 ## Tests
 
 - `npm test` runs the parser, binding, Core data, compiler output, localization and TextMate tests. To include the optional live compiler check, set `CARP_DIR` and set `CARP_BIN` to the absolute path of the Carp executable.
-- `npm run test:host` launches a disposable VS Code profile and runs the extension against a temporary workspace. Set `VSCODE_EXECUTABLE_PATH` to use a local executable or `VSCODE_VERSION` to select a download. Linux CI uses `xvfb-run -a npm run test:host`. Set `CARP_EXTENSION_DIR` to the absolute path of the extracted `extension` directory to test a VSIX.
+- `npm run test:host` launches a disposable VS Code profile and runs the extension against a temporary workspace. Set `VSCODE_EXECUTABLE_PATH` to use a local executable or `VSCODE_VERSION` to select a download. The packaged extension is checked on Linux with the minimum supported and stable VS Code versions and on Windows with stable VS Code. The terminal and mock compiler integration tests run on Linux. Set `CARP_EXTENSION_DIR` to the absolute path of the extracted `extension` directory to test a VSIX.
 - For a manual REPL check, open a trusted folder with Carp configured, select `(+ 2 3)` in a Carp file and run **Carp: Send Selection to REPL**. Check the result in the integrated terminal. Repeat in Restricted Mode to verify that execution is unavailable.
 
 ## Regenerating the Core catalog

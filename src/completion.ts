@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { Catalog, Entry, Language, callAt, groupRest, keywords, language, links, parameterLabels, qualified } from './catalog';
-import { Syntax, completionSpan, parse, tokenAt } from './syntax';
+import { Syntax, completionSpan, delimiterProblems, parse, tokenAt } from './syntax';
 import { Binding, Symbols, SymbolKind, candidateNames, collect, namespaces, resolve, visible } from './symbols';
 
 export const japanese = /^ja(?:-|$)/i.test(vscode.env.language);
@@ -13,6 +13,13 @@ function docsLanguage(uri?: vscode.Uri) {
 
 type Snapshot = { version: number; tree: Syntax; symbols: Symbols };
 const cache = new WeakMap<vscode.TextDocument, Snapshot>();
+
+export function problemsFor(document: vscode.TextDocument) {
+  const known = cache.get(document);
+  if (known?.version === document.version) return known.tree.problems;
+  cache.delete(document);
+  return delimiterProblems(document.getText());
+}
 
 export function snapshot(document: vscode.TextDocument) {
   const known = cache.get(document);

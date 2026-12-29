@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { Catalog } from './catalog';
 import { registerCommands } from './commands';
-import { Assistance, referenceText, snapshot, ui } from './completion';
+import { Assistance, problemsFor, referenceText, snapshot, ui } from './completion';
 import { indent } from './formatter';
 import { Navigation, outline, rangeOf } from './navigation';
 
@@ -27,7 +27,7 @@ export function activate(context: vscode.ExtensionContext) {
     pending.set(key, setTimeout(() => {
       pending.delete(key);
       if (doc.isClosed) return;
-      const problems = snapshot(doc).tree.problems.slice(0, 100).map(p => {
+      const problems = problemsFor(doc).slice(0, 100).map(p => {
         const message = p.kind === 'string' ? ui('Unterminated string.', '文字列が閉じられていません。') :
           p.kind === 'missing' ? ui('Missing ' + p.bracket, '閉じ括弧 ' + p.bracket + ' が必要です。') :
             ui('Unexpected ' + p.bracket, '対応する開き括弧がありません ' + p.bracket);

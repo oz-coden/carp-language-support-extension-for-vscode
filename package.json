@@ -3,7 +3,7 @@
   "displayName": "Carp Language Support",
   "description": "%description%",
   "publisher": "oz-coden",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "main": "./out/extension.js",
   "activationEvents": [
     "onLanguage:carp"

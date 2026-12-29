@@ -164,3 +164,14 @@ test('unqualified Core overloads retain all imports until their scope ends', () 
   assert.deepEqual(pages('String.length', code.indexOf('length')), ['String']);
   assert.deepEqual(pages('length', code.lastIndexOf('length')), ['String']);
 });
+
+test('live diagnostics agree with the parser and recover at the next outer form', () => {
+  const { delimiterProblems } = require('../out/syntax');
+  for (const text of ['(f [1 2)', '(f ; ]\n [2])', '(x "("', '(a #( [b )', '(do \\( $[1 2])',
+    '(defn broken [x) (defn fine [y] y)', 'r"large\n"" string )', '#"(" (]']) {
+    assert.deepEqual(delimiterProblems(text), parse(text).problems);
+  }
+  const tree = parse('(f [1 2) (g)');
+  assert.equal(tree.forms.length, 2);
+  assert.deepEqual(tree.problems.map(p => p.bracket), [']']);
+});

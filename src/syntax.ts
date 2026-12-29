@@ -12,7 +12,7 @@ export type Syntax = { tokens: Token[]; forms: Form[]; problems: Problem[]; leng
 const pairs = new Map([['(', ')'], ['[', ']'], ['$[', ']'], ['{', '}']]);
 const boundary = /[\s,;()[\]{}"\\&~@'`%$#]/u;
 
-function scan(source: string): Token[] {
+function scan(source: string, delimitersOnly: boolean): Token[] {
   const tokens: Token[] = [];
   let pos = 0;
   while (pos < source.length) {
@@ -58,13 +58,23 @@ function scan(source: string): Token[] {
       kind = 'atom';
       while (pos < source.length && !boundary.test(source[pos])) pos++;
     }
+    if (delimitersOnly && kind !== 'open' && kind !== 'close' && !incomplete) continue;
     tokens.push({ kind, start, end: pos, text: source.slice(start, pos), incomplete });
   }
   return tokens;
 }
 
 export function parse(source: string): Syntax {
-  const tokens = scan(source);
+  return analyze(source, false);
+}
+
+// Live diagnostics do not need atoms, comment text, or a retained document tree.
+export function delimiterProblems(source: string): Problem[] {
+  return analyze(source, true).problems;
+}
+
+function analyze(source: string, delimitersOnly: boolean): Syntax {
+  const tokens = scan(source, delimitersOnly);
   const forms: Form[] = [];
   const stack: Form[] = [];
   const problems: Problem[] = [];
@@ -75,8 +85,18 @@ export function parse(source: string): Syntax {
       quote ||= token.text === "'" || token.text === '`';
       continue;
     }
-    const parent = stack.at(-1);
+    let parent = stack.at(-1);
     if (token.kind === 'close') {
+      // A missing inner delimiter should not also mark the outer form as unfinished.
+      const outer = stack.at(-2);
+      if (parent && outer && pairs.get(parent.token.text) !== token.text &&
+          pairs.get(outer.token.text) === token.text) {
+        problems.push({ ...parent.token, kind: 'missing', bracket: pairs.get(parent.token.text) });
+        parent.end = token.start;
+        parent.closed = true;
+        stack.pop();
+        parent = outer;
+      }
       if (parent && pairs.get(parent.token.text) === token.text) {
         parent.end = token.end;
         parent.closed = true;
@@ -93,7 +113,7 @@ export function parse(source: string): Syntax {
       token, start: token.start, end: group ? source.length : token.end, children: [],
       quoted: quote || !!parent?.quoted, closed: !group,
     };
-    (parent?.children ?? forms).push(form);
+    if (!delimitersOnly) (parent?.children ?? forms).push(form);
     if (group) stack.push(form);
     quote = false;
   }

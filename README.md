@@ -6,7 +6,7 @@ VS Code で Carp を書くための非公式拡張です。標準 API の説明�
 
 ## 最初の一歩
 
-VS Code 1.96 以降の拡張機能ビューから「VSIX からのインストール」を選び、`carp-0.1.0.vsix` を指定します。ソースから作る場合は [開発ガイド](vsc-extension-quickstart.md) を参照してください。
+VS Code 1.96 以降の拡張機能ビューから「VSIX からのインストール」を選び、`carp-0.1.1.vsix` を指定します。ソースから作る場合は [開発ガイド](vsc-extension-quickstart.md) を参照してください。
 
 `hello.carp` に次のコードを書いてみてください。
 
@@ -36,11 +36,15 @@ VS Code 1.96 以降の拡張機能ビューから「VSIX からのインスト�
 
 下の3コマンドには信頼済みワークスペースと [Carp 本体](https://github.com/carp-lang/Carp) が必要です。VS Code の実行環境から `carp` と `CARP_DIR` を利用できるようにしてください。実行ファイルを直接指定する場合はユーザー設定 `carp.executablePath` に引数を含まない絶対パスを設定します。チェック時にも Carp がコードを評価する可能性があるため、自動実行は行いません。コンパイラの出力は原文のままです。
 
+### 同じ名前の関数が複数あるとき
+
+たとえば `(use String)` と `(use Array)` を書くと、`length` は文字列にも配列にも使えます。ホバー、引数ヒント、F12 には両方の標準 API が出ます。呼びたい関数が決まっていれば `String.length` や `Array.length` と書くと候補を絞れます。
+
 ### 対応範囲
 
 - [Carp Core の固定版](https://github.com/carp-lang/Carp/tree/9f6fa9c11989eadc272ec8b10eab6eb873ae0aa5) と [日本語ドキュメント](https://github.com/oz-coden/carp-language-documents-for-japanese/tree/b4a144316cd92cf7ac6369e67e38b38cc9f5b4c6) の48モジュール・グローバル定義2ページを収録しています。全1,259項目のうち、原文に説明のある1,002項目に日英の要約があります。インストール済みの Carp と異なる場合があります。
 - 編集時の診断は括弧と文字列の閉じ忘れなどに限定しています。型検査にはチェックコマンドを使います。
-- 定義の検索はファイル内の変数、引数、モジュールなどを優先します。同じワークスペースフォルダーで開いている Carp ファイルと、検索で見つかる最大200件の `.carp` ファイルを調べます。開いていないファイルは 512 KiB 以下が対象です。マクロ展開や型からの参照先推定には対応していません。
+- 定義の検索はファイル内の変数、引数、モジュールなどを優先します。`let`、`for`、`foreach`、`match`、`match-ref` のローカル変数を区別します。同じワークスペースフォルダーで開いている Carp ファイルと、検索で見つかる最大200件の `.carp` ファイルを調べます。開いていないファイルは 512 KiB 以下が対象です。マクロ展開や型からの参照先推定には対応していません。
 
 ## English guide
 
@@ -52,6 +56,8 @@ Install the VSIX using **Extensions → Install from VSIX…** in VS Code 1.96 o
 - Set `carp.documentationLanguage` to `en`, `ja` or `auto`. The default follows the editor locale, with English as the fallback. Command labels follow the VS Code display language.
 
 **Carp: Check Saved File**, **Carp: Start REPL** and **Carp: Send Selection to REPL** require workspace trust and a local Carp installation. Configure `CARP_DIR` and put `carp` on `PATH`, or set `carp.executablePath` to the executable’s absolute path in user settings. The compiler and REPL run only on request, with `--no-profile`. Checking a file may evaluate Carp code. Compiler messages keep their original language. See **Problems** for diagnostics and **Output → Carp** for other output.
+
+If multiple imported Core modules define the same name, hover, signature help and Go to Definition show the alternatives. For example, qualify `length` as `String.length` or `Array.length` to select a specific one.
 
 The catalog is a pinned snapshot of 1,259 entries with 1,002 bilingual descriptions. Your installed compiler may differ. Navigation is syntax-based and does not expand macros or infer types. Cross-file lookup uses open Carp documents in the current workspace folder and searches up to 200 files, skipping unopened files larger than 512 KiB.
 

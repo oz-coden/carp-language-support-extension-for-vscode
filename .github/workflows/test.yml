@@ -34,7 +34,8 @@ jobs:
         env:
           VSCODE_VERSION: ${{ matrix.vscode }}
         run: |
-          unzip -q carp-*.vsix -d .vscode-test/package
+          mkdir -p .vscode-test/package
+          python -m zipfile -e carp-*.vsix .vscode-test/package
           export CARP_EXTENSION_DIR="$(node -p "require('path').resolve('.vscode-test/package/extension')")"
           if [[ "$RUNNER_OS" == Linux ]]; then
             xvfb-run -a node test/run-host.cjs
