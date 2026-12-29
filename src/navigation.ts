@@ -47,8 +47,13 @@ function indexFile(text: string): FileSymbols {
   return symbols;
 }
 
-const fileLimit = 200;
-const sizeLimit = 512 * 1024;
+export const fileLimit = 200;
+export const sizeLimit = 512 * 1024;
+
+export function projectFiles(folder: vscode.WorkspaceFolder, token: vscode.CancellationToken) {
+  return vscode.workspace.findFiles(new vscode.RelativePattern(folder, '**/*.carp'),
+    '**/{.git,node_modules,.vscode-test,out,build}/**', fileLimit + 1, token);
+}
 
 export class Navigation implements vscode.DefinitionProvider, vscode.Disposable {
   private readonly cache = new Map<string, Promise<FileSymbols | undefined>>();
@@ -120,8 +125,7 @@ export class Navigation implements vscode.DefinitionProvider, vscode.Disposable 
     const key = folder.uri.toString();
     let files = this.files.get(key);
     if (!files) {
-      files = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, '**/*.carp'),
-        '**/{.git,node_modules,.vscode-test,out,build}/**', fileLimit, cancel);
+      files = (await projectFiles(folder, cancel)).slice(0, fileLimit);
       if (cancel.isCancellationRequested) return [];
       this.files.set(key, files);
     }

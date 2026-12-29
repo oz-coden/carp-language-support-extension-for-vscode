@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- Find references and rename user-defined symbols across Carp files, including unsaved edits. Check for collisions and changes in scope before renaming.
+- Compare macro expansions and typed expansions with the original call in read-only editors.
+- Inspect expression types and show inferred types in hovers and inline. Discard stale results after edits and allow inline hints to be disabled independently.
+- Run compiler queries only on request in a trusted workspace with a saved file.
+
 ## 0.1.1
 
 - Resolve nested module references, loop bindings and pattern variables within their scopes.

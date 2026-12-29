@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import type { Hints } from './hints';
 import { Catalog, Entry, Language, callAt, groupRest, keywords, language, links, parameterLabels, qualified } from './catalog';
 import { Syntax, completionSpan, delimiterProblems, parse, tokenAt } from './syntax';
 import { Binding, Symbols, SymbolKind, candidateNames, collect, namespaces, resolve, visible } from './symbols';
@@ -71,7 +72,7 @@ function keyword(name: string, lang: Language) {
 
 export class Assistance implements vscode.CompletionItemProvider, vscode.HoverProvider,
   vscode.SignatureHelpProvider {
-  constructor(readonly catalog: Catalog) {}
+  constructor(readonly catalog: Catalog, private readonly hints: Hints) {}
 
   provideCompletionItems(doc: vscode.TextDocument, position: vscode.Position) {
     const { tree, symbols } = snapshot(doc);
@@ -129,7 +130,15 @@ export class Assistance implements vscode.CompletionItemProvider, vscode.HoverPr
     const lang = docsLanguage(doc.uri);
     const range = new vscode.Range(doc.positionAt(t.start), doc.positionAt(t.end));
     const binding = resolve(symbols, t.text, t.start);
-    if (binding) return new vscode.Hover(localDescription(binding), range);
+    if (binding) {
+      const contents = localDescription(binding);
+      const inferred = this.hints.typeAt(doc, binding.selection.start);
+      if (inferred) {
+        contents.appendText(lang === 'ja' ? '推論された型' : 'Inferred type');
+        contents.appendCodeblock(inferred, 'carp');
+      }
+      return new vscode.Hover(contents, range);
+    }
     const entries = this.catalog.lookupAll(t.text, namespaces(symbols, t.start));
     if (entries.length) return new vscode.Hover(entries.map(e => description(e, lang)), range);
     const hint = keyword(t.text, lang);

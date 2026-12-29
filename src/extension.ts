@@ -1,16 +1,22 @@
 import * as vscode from 'vscode';
+import { Hints } from './hints';
 import { Catalog } from './catalog';
 import { registerCommands } from './commands';
 import { Assistance, problemsFor, referenceText, snapshot, ui } from './completion';
 import { indent } from './formatter';
+import { Refactoring } from './refactor';
 import { Navigation, outline, rangeOf } from './navigation';
 
 export function activate(context: vscode.ExtensionContext) {
   const catalog = new Catalog();
-  const assistance = new Assistance(catalog);
+  const hints = new Hints();
+  const assistance = new Assistance(catalog, hints);
   const navigation = new Navigation(catalog);
+  const refactoring = new Refactoring(catalog);
   const syntax = vscode.languages.createDiagnosticCollection('Carp syntax');
   const language = 'carp';
+  const editable = [{ language, scheme: 'file' }, { language, scheme: 'untitled' },
+    { language, scheme: 'vscode-remote' }];
   const pending = new Map<string, NodeJS.Timeout>();
 
   function clear(doc: vscode.TextDocument) {
@@ -40,7 +46,7 @@ export function activate(context: vscode.ExtensionContext) {
   }
 
   context.subscriptions.push(
-    syntax, navigation, { dispose() { for (const timer of pending.values()) clearTimeout(timer); } },
+    syntax, navigation, hints, { dispose() { for (const timer of pending.values()) clearTimeout(timer); } },
     vscode.workspace.onDidOpenTextDocument(refresh),
     vscode.workspace.onDidChangeTextDocument(e => { if (e.contentChanges.length) refresh(e.document); }),
     vscode.workspace.onDidCloseTextDocument(clear),
@@ -52,6 +58,9 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.languages.registerHoverProvider(language, assistance),
     vscode.languages.registerSignatureHelpProvider(language, assistance, ' ', ','),
     vscode.languages.registerDefinitionProvider(language, navigation),
+    vscode.languages.registerReferenceProvider(editable, refactoring),
+    vscode.languages.registerInlayHintsProvider(language, hints),
+    vscode.languages.registerRenameProvider(editable, refactoring),
     vscode.languages.registerDocumentSymbolProvider(language, { provideDocumentSymbols: outline }),
     vscode.languages.registerDocumentFormattingEditProvider(language, {
       provideDocumentFormattingEdits(doc, options) {
@@ -61,5 +70,5 @@ export function activate(context: vscode.ExtensionContext) {
     }),
   );
   vscode.workspace.textDocuments.forEach(refresh);
-  registerCommands(context);
+  registerCommands(context, hints);
 }

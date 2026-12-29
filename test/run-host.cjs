@@ -41,15 +41,33 @@ async function main() {
       '(Array.co)',
       '(defn unfinished [x]',
     ].join('\n'));
+    fs.writeFileSync(path.join(project, 'inspect.carp'), [
+      '(defn bump [x] (+ x 1))',
+      "(defmacro doubled [x] (list '+ x x))",
+      '(defn calc [] (doubled 21))',
+      '(bump 4)',
+    ].join('\n'));
+    fs.writeFileSync(path.join(project, 'use-inspect.carp'), '; bump\r\n(bump 5)\r\n');
     const cli = path.join(root, 'mock carp');
-    fs.writeFileSync(cli, [
-      '#!/usr/bin/env node',
-      'if (process.argv[2] === "--no-profile") {',
-      '  process.stdin.on("data", data => require("node:fs").appendFileSync(__filename + ".input", data));',
-      '} else if (process.argv[2] === "--check" && process.argv[3] === "--no-profile") {',
-      '  console.log(process.argv[4] + ":3:2 test diagnostic");',
-      '} else process.exit(2);',
-    ].join('\n'), { mode: 0o755 });
+    function mockCarp() {
+      if (process.argv[2] === '--no-profile') {
+        process.stdin.on('data', data => require('node:fs').appendFileSync(__filename + '.input', data));
+      } else if (process.argv[2] !== '--check' || process.argv[3] !== '--no-profile') {
+        process.exit(2);
+      } else if (process.argv[4] === '--eval-postload') {
+        const q = process.argv[5];
+        const id = q.match(/__carp_[a-f0-9]{16}_/)[0];
+        if (q.includes('(type bump)')) {
+          console.log(id + '0|(Fn [Int] Int <StaticLifetime>)');
+          console.log(id + '1|(Fn [] Int <StaticLifetime>)');
+          console.log(id + 'end');
+        } else {
+          const value = q.includes('expand-compiled') ? '(Int.+ 21 21)' : q.includes('expand') ? '(+ 21 21)' : 'Int';
+          console.log(id + '0|' + value + id + 'end');
+        }
+      } else console.log(process.argv[4] + ':3:2 test diagnostic');
+    }
+    fs.writeFileSync(cli, '#!/usr/bin/env node\n(' + mockCarp.toString() + ')();\n', { mode: 0o755 });
     await runTests({
       vscodeExecutablePath: process.env.VSCODE_EXECUTABLE_PATH,
       version: process.env.VSCODE_VERSION || 'stable',

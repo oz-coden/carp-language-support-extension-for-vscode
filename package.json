@@ -3,7 +3,7 @@
   "displayName": "Carp Language Support",
   "description": "%description%",
   "publisher": "oz-coden",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "main": "./out/extension.js",
   "activationEvents": [
     "onLanguage:carp"
@@ -59,7 +59,7 @@
         "command": "carp.checkFile",
         "title": "%checkFile%",
         "category": "Carp",
-        "enablement": "editorLangId == carp && isWorkspaceTrusted"
+        "enablement": "editorLangId == carp && resourceScheme == file && isWorkspaceTrusted"
       },
       {
         "command": "carp.startRepl",
@@ -72,6 +72,36 @@
         "title": "%sendSelection%",
         "category": "Carp",
         "enablement": "editorLangId == carp && editorHasSelection && isWorkspaceTrusted"
+      },
+      {
+        "command": "carp.inferTypes",
+        "title": "%inferTypes%",
+        "category": "Carp",
+        "enablement": "editorLangId == carp && resourceScheme == file && isWorkspaceTrusted"
+      },
+      {
+        "command": "carp.showType",
+        "title": "%showType%",
+        "category": "Carp",
+        "enablement": "editorLangId == carp && resourceScheme == file && isWorkspaceTrusted"
+      },
+      {
+        "command": "carp.expandMacro",
+        "title": "%expandMacro%",
+        "category": "Carp",
+        "enablement": "editorLangId == carp && resourceScheme == file && isWorkspaceTrusted"
+      },
+      {
+        "command": "carp.expandCompiled",
+        "title": "%expandCompiled%",
+        "category": "Carp",
+        "enablement": "editorLangId == carp && resourceScheme == file && isWorkspaceTrusted"
+      },
+      {
+        "command": "carp.clearTypes",
+        "title": "%clearTypes%",
+        "category": "Carp",
+        "enablement": "editorLangId == carp"
       }
     ],
     "menus": {
@@ -83,8 +113,28 @@
         },
         {
           "command": "carp.checkFile",
-          "when": "editorLangId == carp && isWorkspaceTrusted",
+          "when": "editorLangId == carp && resourceScheme == file && isWorkspaceTrusted",
           "group": "carp@2"
+        },
+        {
+          "command": "carp.inferTypes",
+          "when": "editorLangId == carp && resourceScheme == file && isWorkspaceTrusted",
+          "group": "carp@3"
+        },
+        {
+          "command": "carp.showType",
+          "when": "editorLangId == carp && resourceScheme == file && isWorkspaceTrusted",
+          "group": "carp@4"
+        },
+        {
+          "command": "carp.expandMacro",
+          "when": "editorLangId == carp && resourceScheme == file && isWorkspaceTrusted",
+          "group": "carp@5"
+        },
+        {
+          "command": "carp.expandCompiled",
+          "when": "editorLangId == carp && resourceScheme == file && isWorkspaceTrusted",
+          "group": "carp@6"
         }
       ]
     },
@@ -112,6 +162,12 @@
           "default": "carp",
           "scope": "machine",
           "description": "%executable%"
+        },
+        "carp.inlayHints": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "description": "%inlayHints%"
         }
       }
     }

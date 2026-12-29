@@ -1,11 +1,17 @@
 {
-  "description": "Carp language tools with offline English and Japanese Core documentation, navigation, formatting, diagnostics and a REPL.",
-  "trust": "Checking code and using the REPL require a trusted workspace. Editing and offline reference features remain available.",
+  "description": "Carp editing with bilingual Core docs, navigation, rename, type hints, macro previews and a REPL.",
+  "trust": "Running Carp for checks, type inference, macro expansion or the REPL requires a trusted workspace. Editing and offline references remain available.",
   "searchApi": "Search Core API",
   "checkFile": "Check Saved File",
   "startRepl": "Start REPL",
   "sendSelection": "Send Selection to REPL",
   "auto": "Use Japanese for Japanese VS Code, otherwise English.",
   "language": "Language for Core documentation in completions, hovers, signature help and search.",
-  "executable": "Carp executable name on PATH or its absolute path, without arguments. Used for checks and the REPL."
+  "executable": "Carp executable name on PATH or its absolute path, without arguments. Used for checks, type inference, expansion and the REPL.",
+  "inferTypes": "Infer Types in Saved File",
+  "showType": "Show Expression Type",
+  "expandMacro": "Preview Macro Expansion",
+  "expandCompiled": "Preview Typed Expansion",
+  "clearTypes": "Clear Inferred Types",
+  "inlayHints": "Show inline types after running Infer Types in Saved File. Hover types remain available when disabled."
 }
