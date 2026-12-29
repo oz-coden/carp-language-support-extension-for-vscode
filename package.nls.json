@@ -1,0 +1,11 @@
+{
+  "description": "Carp language tools with offline English and Japanese Core documentation, navigation, formatting, diagnostics and a REPL.",
+  "trust": "Checking code and using the REPL require a trusted workspace. Editing and offline reference features remain available.",
+  "searchApi": "Search Core API",
+  "checkFile": "Check Saved File",
+  "startRepl": "Start REPL",
+  "sendSelection": "Send Selection to REPL",
+  "auto": "Use Japanese for Japanese VS Code, otherwise English.",
+  "language": "Language for Core documentation in completions, hovers, signature help and search.",
+  "executable": "Carp executable name on PATH or its absolute path, without arguments. Used for checks and the REPL."
+}

@@ -1,12 +1,64 @@
 import * as vscode from 'vscode';
-import { registerFormatter } from './formatter';
-import { registerCompletion } from './completion';
+import { Catalog } from './catalog';
+import { registerCommands } from './commands';
+import { Assistance, referenceText, snapshot, ui } from './completion';
+import { indent } from './formatter';
+import { Navigation, outline, rangeOf } from './navigation';
 
 export function activate(context: vscode.ExtensionContext) {
-    console.log('Carp Language Support is running!');
+  const catalog = new Catalog();
+  const assistance = new Assistance(catalog);
+  const syntax = vscode.languages.createDiagnosticCollection('Carp syntax');
+  const language = 'carp';
+  const pending = new Map<string, NodeJS.Timeout>();
 
-    registerFormatter(context);
-    registerCompletion(context);
+  function clear(doc: vscode.TextDocument) {
+    const key = doc.uri.toString();
+    clearTimeout(pending.get(key));
+    pending.delete(key);
+    syntax.delete(doc.uri);
+  }
+
+  function refresh(doc: vscode.TextDocument) {
+    if (doc.languageId !== language) return;
+    clear(doc);
+    const key = doc.uri.toString();
+    pending.set(key, setTimeout(() => {
+      pending.delete(key);
+      if (doc.isClosed) return;
+      const problems = snapshot(doc).tree.problems.slice(0, 100).map(p => {
+        const message = p.kind === 'string' ? ui('Unterminated string.', '文字列が閉じられていません。') :
+          p.kind === 'missing' ? ui('Missing ' + p.bracket, '閉じ括弧 ' + p.bracket + ' が必要です。') :
+            ui('Unexpected ' + p.bracket, '対応する開き括弧がありません ' + p.bracket);
+        const diagnostic = new vscode.Diagnostic(rangeOf(doc, p), message, vscode.DiagnosticSeverity.Error);
+        diagnostic.source = 'Carp syntax';
+        return diagnostic;
+      });
+      syntax.set(doc.uri, problems);
+    }, 180));
+  }
+
+  context.subscriptions.push(
+    syntax, { dispose() { for (const timer of pending.values()) clearTimeout(timer); } },
+    vscode.workspace.onDidOpenTextDocument(refresh),
+    vscode.workspace.onDidChangeTextDocument(e => { if (e.contentChanges.length) refresh(e.document); }),
+    vscode.workspace.onDidCloseTextDocument(clear),
+    vscode.workspace.registerTextDocumentContentProvider('carp-reference', {
+      provideTextDocumentContent: uri => referenceText(catalog, uri),
+    }),
+    vscode.commands.registerCommand('carp.searchApi', () => assistance.search()),
+    vscode.languages.registerCompletionItemProvider(language, assistance, '.'),
+    vscode.languages.registerHoverProvider(language, assistance),
+    vscode.languages.registerSignatureHelpProvider(language, assistance, ' ', ','),
+    vscode.languages.registerDefinitionProvider(language, new Navigation(catalog)),
+    vscode.languages.registerDocumentSymbolProvider(language, { provideDocumentSymbols: outline }),
+    vscode.languages.registerDocumentFormattingEditProvider(language, {
+      provideDocumentFormattingEdits(doc, options) {
+        return indent(doc.getText(), snapshot(doc).tree, options.tabSize, options.insertSpaces)
+          .map(e => vscode.TextEdit.replace(new vscode.Range(e.line, 0, e.line, e.count), e.text));
+      },
+    }),
+  );
+  vscode.workspace.textDocuments.forEach(refresh);
+  registerCommands(context);
 }
-
-export function deactivate() { }

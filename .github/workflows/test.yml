@@ -1,0 +1,27 @@
+name: Extension checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run package
+      - name: Test the packaged extension in VS Code
+        run: |
+          unzip -q carp-*.vsix -d "$RUNNER_TEMP/package"
+          CARP_EXTENSION_DIR="$RUNNER_TEMP/package/extension" xvfb-run -a node test/run-host.cjs
