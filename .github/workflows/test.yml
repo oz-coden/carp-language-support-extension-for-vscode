@@ -1,0 +1,44 @@
+name: Extension checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        vscode: ['1.96.0', stable]
+        include:
+          - os: windows-latest
+            vscode: stable
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run package
+      - name: Test the packaged extension in VS Code
+        shell: bash
+        env:
+          VSCODE_VERSION: ${{ matrix.vscode }}
+        run: |
+          mkdir -p .vscode-test/package
+          python -m zipfile -e carp-*.vsix .vscode-test/package
+          export CARP_EXTENSION_DIR="$(node -p "require('path').resolve('.vscode-test/package/extension')")"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a node test/run-host.cjs
+          else
+            node test/run-host.cjs
+          fi

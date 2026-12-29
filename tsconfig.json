@@ -3,10 +3,20 @@
     "module": "CommonJS",
     "target": "ES2022",
     "outDir": "out",
-    "lib": ["ES2022", "DOM"],
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
     "sourceMap": true,
     "rootDir": "src",
-    "strict": true
+    "strict": true,
+    "types": [
+      "node",
+      "vscode"
+    ],
+    "noEmitOnError": true
   },
-  "exclude": ["node_modules", ".vscode-test"]
+  "include": [
+    "src/**/*.ts"
+  ]
 }

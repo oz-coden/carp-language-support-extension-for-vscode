@@ -1,40 +1,38 @@
-import * as vscode from 'vscode';
+import { Syntax } from './syntax';
 
-export function registerFormatter(context: vscode.ExtensionContext) {
-    const formatter = vscode.languages.registerDocumentFormattingEditProvider('carp', {
-        provideDocumentFormattingEdits(document: vscode.TextDocument): vscode.TextEdit[] {
-            const edits: vscode.TextEdit[] = [];
-            let indentLevel = 0;
-            const tabSize = 4; // 4スペース
+export interface IndentEdit { line: number; count: number; text: string }
 
-            for (let i = 0; i < document.lineCount; i++) {
-                const line = document.lineAt(i);
-                const text = line.text;
-                if (text.trim().length === 0) continue;
-
-                let currentLineIndent = indentLevel;
-                const trimmedText = text.trim();
-                if (trimmedText.startsWith(')') || trimmedText.startsWith(']') || trimmedText.startsWith('}')) {
-                    currentLineIndent = Math.max(0, indentLevel - 1);
-                }
-
-                const correctIndent = ' '.repeat(currentLineIndent * tabSize);
-                const currentIndentMatch = text.match(/^\s*/);
-                const currentIndent = currentIndentMatch ? currentIndentMatch[0] : '';
-
-                if (currentIndent !== correctIndent) {
-                    const range = new vscode.Range(i, 0, i, currentIndent.length);
-                    edits.push(vscode.TextEdit.replace(range, correctIndent));
-                }
-
-                for (const char of text) {
-                    if (char === '(' || char === '[' || char === '{') indentLevel++;
-                    else if (char === ')' || char === ']' || char === '}') indentLevel = Math.max(0, indentLevel - 1);
-                }
-            }
-            return edits;
-        }
-    });
-
-    context.subscriptions.push(formatter);
+// Change only leading indentation. Never reconstruct literals or normalize line endings.
+export function indent(source: string, syntax: Syntax, tabSize: number, spaces: boolean): IndentEdit[] {
+  const edits: IndentEdit[] = [];
+  const unit = spaces ? ' '.repeat(Math.max(1, Math.min(32, tabSize))) : '\t';
+  const rows = source.split('\n');
+  let depth = 0, index = 0, offset = 0;
+  for (let line = 0; line < rows.length; line++) {
+    const row = rows[line];
+    const end = offset + row.length;
+    const count = /^[\t ]*/.exec(row)![0].length;
+    const first = syntax.tokens[index];
+    let initial = depth;
+    let leading = true;
+    while (index < syntax.tokens.length) {
+      const token = syntax.tokens[index];
+      if (token.start >= end) break;
+      if (token.kind === 'close') {
+        if (leading) initial--;
+        depth = Math.max(0, depth - 1);
+      } else {
+        leading = false;
+        if (token.kind === 'open') depth++;
+      }
+      if (token.end > end) break; // Continued string, including its closing line.
+      index++;
+    }
+    if (first && first.start >= offset && row.trim() && initial < 256) {
+      const text = unit.repeat(Math.max(0, initial));
+      if (text !== row.slice(0, count)) edits.push({ line, count, text });
+    }
+    offset = end + 1;
+  }
+  return edits;
 }

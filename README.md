@@ -1,3 +1,66 @@
-# carp README
+# Carp Language Support
 
-This is Carp language support!
+English and Japanese language tools for [Carp](https://github.com/carp-lang/Carp) in VS Code. Browse the Core API offline, navigate a project and run Carp from the editor. [English guide](#english-guide)
+
+VS Code で Carp を書くための非公式拡張です。標準 API の説明を日英で引けます。補完、ホバー、定義ジャンプ、整形には Carp のインストールもネット接続も不要です。
+
+## 最初の一歩
+
+VS Code 1.96 以降の拡張機能ビューから「VSIX からのインストール」を選び、`carp-0.1.1.vsix` を指定します。ソースから作る場合は [開発ガイド](vsc-extension-quickstart.md) を参照してください。
+
+`hello.carp` に次のコードを書いてみてください。
+
+```carp
+(defn count-items [items]
+  (Array.length &items))
+
+(defn main []
+  (println* (count-items [10 20 30])))
+```
+
+- `Array.` まで入力すると、モジュールのメンバーが候補に出ます。`length` にカーソルを合わせると、型と「配列の長さを取得します。」という説明が表示されます。
+- `count-items` の呼び出しで F12 を押すと定義へ移動します。`Array.length` では日英のリファレンスが別タブに開きます。自分で定義した関数のホバーでは、同じファイルの `sig` と文字列で書いた `doc` も確認できます。
+- 関数名が思い出せないときはコマンドパレットから **Carp: 標準 API を検索** を開き、`配列の長さ` や型の一部を入力します。
+- 「ドキュメントのフォーマット」で行頭のインデントを揃えます。文字列の内容と改行コードは保持します。
+
+### 言語とコマンド
+
+コマンド名や診断表示には VS Code の表示言語を使います。API の補完、ホバー、引数ヒント、検索結果は `carp.documentationLanguage` で個別に切り替えられます。既定値の `auto` では日本語環境なら日本語、それ以外は英語です。`ja` と `en` で固定できます。
+
+| コマンド | 動作 |
+| --- | --- |
+| Carp: 標準 API を検索 | 名前・型・説明から探して、日英を並べたページを開きます。 |
+| Carp: 保存済みファイルをチェック | 保存済みのファイルに対して `carp --check --no-profile` を実行します。該当ファイルの診断は「問題」に、他の出力は「出力」の Carp に表示します。 |
+| Carp: REPL を起動 | 統合ターミナルで `carp --no-profile` を起動します。 |
+| Carp: 選択範囲を REPL に送信 | 選択した式だけを評価します。同じ作業フォルダーと実行ファイルの REPL を再利用します。 |
+
+下の3コマンドには信頼済みワークスペースと [Carp 本体](https://github.com/carp-lang/Carp) が必要です。VS Code の実行環境から `carp` と `CARP_DIR` を利用できるようにしてください。実行ファイルを直接指定する場合はユーザー設定 `carp.executablePath` に引数を含まない絶対パスを設定します。チェック時にも Carp がコードを評価する可能性があるため、自動実行は行いません。コンパイラの出力は原文のままです。
+
+### 同じ名前の関数が複数あるとき
+
+たとえば `(use String)` と `(use Array)` を書くと、`length` は文字列にも配列にも使えます。ホバー、引数ヒント、F12 には両方の標準 API が出ます。呼びたい関数が決まっていれば `String.length` や `Array.length` と書くと候補を絞れます。
+
+### 対応範囲
+
+- [Carp Core の固定版](https://github.com/carp-lang/Carp/tree/9f6fa9c11989eadc272ec8b10eab6eb873ae0aa5) と [日本語ドキュメント](https://github.com/oz-coden/carp-language-documents-for-japanese/tree/b4a144316cd92cf7ac6369e67e38b38cc9f5b4c6) の48モジュール・グローバル定義2ページを収録しています。全1,259項目のうち、原文に説明のある1,002項目に日英の要約があります。インストール済みの Carp と異なる場合があります。
+- 編集時の診断は括弧と文字列の閉じ忘れなどに限定しています。型検査にはチェックコマンドを使います。
+- 定義の検索はファイル内の変数、引数、モジュールなどを優先します。`let`、`for`、`foreach`、`match`、`match-ref` のローカル変数を区別します。同じワークスペースフォルダーで開いている Carp ファイルと、検索で見つかる最大200件の `.carp` ファイルを調べます。開いていないファイルは 512 KiB 以下が対象です。マクロ展開や型からの参照先推定には対応していません。
+
+## English guide
+
+Install the VSIX using **Extensions → Install from VSIX…** in VS Code 1.96 or newer. See the [development guide](vsc-extension-quickstart.md) to build it locally. Open the example above in a `.carp` file.
+
+- Complete members after `Array.`, hover over `Array.length` for the type and description, or use signature help while entering arguments.
+- Use **Go to Definition** on parameters, local bindings and workspace declarations. Local hovers show explicit `sig` declarations and literal `doc` strings. Core symbols open a read-only bilingual reference. **Carp: Search Core API** searches names, signatures and descriptions offline.
+- **Format Document** adjusts indentation using the editor’s tab settings. Live syntax diagnostics report unmatched delimiters and unfinished strings.
+- Set `carp.documentationLanguage` to `en`, `ja` or `auto`. The default follows the editor locale, with English as the fallback. Command labels follow the VS Code display language.
+
+**Carp: Check Saved File**, **Carp: Start REPL** and **Carp: Send Selection to REPL** require workspace trust and a local Carp installation. Configure `CARP_DIR` and put `carp` on `PATH`, or set `carp.executablePath` to the executable’s absolute path in user settings. The compiler and REPL run only on request, with `--no-profile`. Checking a file may evaluate Carp code. Compiler messages keep their original language. See **Problems** for diagnostics and **Output → Carp** for other output.
+
+If multiple imported Core modules define the same name, hover, signature help and Go to Definition show the alternatives. For example, qualify `length` as `String.length` or `Array.length` to select a specific one.
+
+The catalog is a pinned snapshot of 1,259 entries with 1,002 bilingual descriptions. Your installed compiler may differ. Navigation is syntax-based and does not expand macros or infer types. Cross-file lookup uses open Carp documents in the current workspace folder and searches up to 200 files, skipping unopened files larger than 512 KiB.
+
+## Attribution
+
+The bundled Core reference data comes from the Carp project and the Japanese documentation project. See [data credits](data/NOTICE.md) and the [Apache 2.0 license for the data](data/LICENSE.txt).
