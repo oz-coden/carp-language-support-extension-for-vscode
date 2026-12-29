@@ -45,7 +45,7 @@ exports.run = async () => {
     await definition(4);
     times.push(Date.now() - start);
   }
-  console.log('Carp F12 on 51 files (ms), first ' + cold + ', subsequent ' + times.join(', '));
+  console.log('Carp F12 on 53 files (ms), first ' + cold + ', subsequent ' + times.join(', '));
   const library = project.uri ?? project.targetUri;
   const libraryText = fs.readFileSync(library.fsPath, 'utf8');
   fs.writeFileSync(library.fsPath, '; external edit\n' + libraryText);
@@ -116,7 +116,8 @@ exports.run = async () => {
   }
   assert.ok(vscode.languages.getDiagnostics(uri).some(d => d.source === 'Carp syntax' && d.range.start.line === 8));
   const commands = await vscode.commands.getCommands();
-  for (const id of ['carp.checkFile', 'carp.startRepl', 'carp.sendSelection', 'carp.searchApi']) {
+  for (const id of ['carp.checkFile', 'carp.startRepl', 'carp.sendSelection', 'carp.searchApi',
+    'carp.inferTypes', 'carp.clearTypes', 'carp.expandMacro', 'carp.expandCompiled', 'carp.showType']) {
     assert.ok(commands.includes(id), id);
   }
   if (process.platform !== 'win32') {
@@ -141,6 +142,65 @@ exports.run = async () => {
     edit.insert(uri, pos(8, 0), ';');
     await vscode.workspace.applyEdit(edit);
     assert.ok(!vscode.languages.getDiagnostics(uri).some(d => d.source === 'Carp'));
+    await run('workbench.action.files.revert');
+  }
+  const inspected = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(root, 'inspect.carp'));
+  const other = vscode.Uri.joinPath(root, 'use-inspect.carp');
+  const show = () => vscode.window.showTextDocument(inspected, vscode.ViewColumn.One);
+  await show();
+  const refs = await run('vscode.executeReferenceProvider', inspected.uri, pos(0, 7));
+  assert.ok(refs.some(r => r.uri.toString() === other.toString() && r.range.start.isEqual(pos(1, 1))));
+  const rename = (where, newName) => run('vscode.executeDocumentRenameProvider', inspected.uri, where, newName);
+  const change = await rename(pos(0, 7), 'bumpMore');
+  assert.equal(change.get(inspected.uri).length, 2);
+  assert.equal(change.get(other).length, 1);
+  assert.equal(change.get(other)[0].newText, 'bumpMore');
+  const param = await rename(pos(0, 12), 'n');
+  assert.equal(param.size, 1);
+  assert.equal(param.get(inspected.uri).length, 2);
+  const overlay = await vscode.workspace.openTextDocument(other);
+  const append = new vscode.WorkspaceEdit();
+  append.insert(other, pos(0, 0), '(bump 7)\n');
+  assert.ok(await vscode.workspace.applyEdit(append));
+  assert.equal((await rename(pos(3, 3), 'rise')).get(other).length, 2, 'unsaved uses win over disk');
+  await overlay.save();
+  if (process.platform !== 'win32') {
+    const hints = async () => (await run('vscode.executeInlayHintProvider', inspected.uri,
+      new vscode.Range(pos(0, 0), inspected.lineAt(3).range.end))).map(h => h.label);
+    const hoverType = async () => (await run('vscode.executeHoverProvider', inspected.uri, pos(3, 2)))
+      .flatMap(h => h.contents.map(c => c.value ?? c)).join('\n');
+    assert.deepEqual(await hints(), []);
+    await run('carp.inferTypes');
+    assert.deepEqual(await hints(), [': Int', ' → Int', ' → Int']);
+    assert.match(await hoverType(), /\(Fn \[Int\] Int/);
+    await settings.update('inlayHints', false, vscode.ConfigurationTarget.Global);
+    assert.deepEqual(await hints(), []);
+    assert.match(await hoverType(), /\(Fn \[Int\] Int/);
+    await settings.update('inlayHints', true, vscode.ConfigurationTarget.Global);
+    await run('carp.clearTypes');
+    assert.deepEqual(await hints(), []);
+    assert.doesNotMatch(await hoverType(), /\(Fn \[Int\] Int/);
+    for (const [command, name, expected] of [
+      ['carp.expandMacro', 'expanded', '(+ 21 21)'],
+      ['carp.expandCompiled', 'compiled', '(Int.+ 21 21)'],
+    ]) {
+      const editor = await show();
+      editor.selection = new vscode.Selection(pos(2, 18), pos(2, 18));
+      await run(command);
+      const preview = vscode.workspace.textDocuments.find(d =>
+        d.uri.scheme === 'carp-preview' && d.uri.path.endsWith('/' + name + '.carp'));
+      assert.equal(preview?.getText(), expected, command);
+      assert.ok(!inspected.isDirty);
+    }
+    const editor = await show();
+    editor.selection = new vscode.Selection(pos(3, 0), inspected.lineAt(3).range.end);
+    await run('carp.showType');
+    await run('carp.inferTypes');
+    assert.ok((await hints()).length);
+    const stale = new vscode.WorkspaceEdit();
+    stale.insert(inspected.uri, pos(0, 0), '; modified\n');
+    assert.ok(await vscode.workspace.applyEdit(stale));
+    assert.deepEqual(await hints(), [], 'edits invalidate compiler results');
     await run('workbench.action.files.revert');
   }
   console.log('Carp extension host checks passed');

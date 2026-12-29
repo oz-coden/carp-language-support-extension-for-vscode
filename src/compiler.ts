@@ -27,10 +27,13 @@ export function matchesFile(reported: string, target: string, cwd: string) {
   return reported === path.basename(target) || path.relative(target, path.resolve(cwd, reported)) === '';
 }
 
-export function checkFile(executable: string, file: string, cwd: string, signal: AbortSignal) {
+export function checkFile(executable: string, file: string, cwd: string, signal: AbortSignal, postload?: string) {
   return new Promise<{ output: string; issues: CompilerIssue[]; failure?: string }>((resolve) => {
     // Carp can exit successfully even on a type error. Always inspect both streams.
-    const child = execFile(executable, ['--check', '--no-profile', file], {
+    const args = ['--check', '--no-profile'];
+    if (postload) args.push('--eval-postload', postload);
+    args.push(file);
+    const child = execFile(executable, args, {
       cwd, signal, windowsHide: true, timeout: 60000, maxBuffer: 2 * 1024 * 1024,
       encoding: 'utf8', shell: false,
     }, (error, stdout, stderr) => {

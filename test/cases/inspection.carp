@@ -1,0 +1,7 @@
+(defn bump [x] (+ x 1))
+(defn identity-test [x] x)
+(defmacro doubled [x] (list '+ x x))
+(defn double-plus [x] (let [twice (+ x x)] (+ twice 2)))
+(def answer 42)
+(defmodule MyTools (defn sub [a b] (- a (+ b 1))))
+(defn main [] (println* (doubled 21)))
