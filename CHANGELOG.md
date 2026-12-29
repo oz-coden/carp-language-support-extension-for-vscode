@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- Update repository, support and documentation links to point to Carp Language Tools. The VS Code extension ID remains `oz-coden.carp`.
+- Add separate Japanese and English VS Code guides, direct links to the Japanese Core reference and bilingual guidance for standalone server commands and workspace limits.
+
 ## 0.3.0
 
 - Run editing features in a language server shared by VS Code and other stdio LSP clients.

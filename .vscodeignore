@@ -10,7 +10,7 @@ scripts/**
 node_modules/**
 tsconfig.json
 package-lock.json
-vsc-extension-quickstart.md
+DEVELOPMENT.md
 *.vsix
 out/**
 carp-language-server-*.zip

@@ -93,7 +93,7 @@ connection.onInitialize(params => {
   assistance = new Assistance(catalog, hints, features.textDocument);
   refactoring = new Refactoring(catalog, workspace, language('auto', locale) === 'ja');
   const result: InitializeResult = {
-    serverInfo: { name: 'Carp Language Server', version: '0.3.0' },
+    serverInfo: { name: 'Carp Language Server', version: '0.3.1' },
     capabilities: {
       positionEncoding: 'utf-16',
       textDocumentSync: { openClose: true, change: TextDocumentSyncKind.Incremental },
