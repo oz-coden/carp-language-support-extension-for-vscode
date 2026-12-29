@@ -30,7 +30,7 @@ test('documentation links resolve locally, including links from the standalone R
       if (href.startsWith('https:') && !href.startsWith(origin + '/blob/main/')) continue;
       const [filename, anchor] = href.split('#');
       const target = href.startsWith('https:') ? filename.slice((origin + '/blob/main/').length)
-        : filename ? path.join(path.dirname(source), filename) : source;
+        : filename ? path.posix.join(path.posix.dirname(source), filename) : source;
       assert.ok(fs.existsSync(path.resolve(root, target)), source + ' → ' + href);
       if (anchor) {
         const headings = [...read(target).matchAll(/^#+ (.+)$/gm)].map(m => m[1].toLowerCase().replaceAll(' ', '-'));
