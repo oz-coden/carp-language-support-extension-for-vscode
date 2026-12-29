@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { checkFile, matchesFile } from './compiler';
 import { snapshot, ui } from './completion';
 import { Hints } from './hints';
-import { InspectionError, InspectionKind, QueryError, expressionQuery, expressionSpan, fileQuery,
+import { InspectionError, InspectionKind, QueryError, checkContext, expressionQuery, expressionSpan, fileQuery,
   parameterForms, readExpression, readTypes } from './inspection';
 import { Preview } from './preview';
 import { resolve } from './symbols';
@@ -34,6 +34,8 @@ function currentCarp() {
 const failures: Record<QueryError, string> = {
   empty: ui('No static functions or values to infer.', '型を推論できる関数や値がありません。'),
   invalid: ui('Select a single complete Carp expression.', '完全な Carp の式を1つ選択してください。'),
+  context: ui('This expression depends on its enclosing scope. Run Infer Types in Saved File instead.',
+    'この式は外側のスコープに依存しています。「保存済みファイルの型を推論」を使ってください。'),
   tooLong: ui('Query too long. Select a smaller expression.', '問い合わせが長すぎます。短い式を選択してください。'),
   missing: ui('No usable result. See Output → Carp.', '結果を取得できませんでした。「出力」の Carp を確認してください。'),
 };
@@ -83,20 +85,24 @@ export function registerCommands(context: vscode.ExtensionContext, hints: Hints)
         try {
           const view = snapshot(doc);
           let expression = '';
-          let localOffset: number | undefined;
+          let bindingOffset: number | undefined;
           if (kind === 'expression') {
             const word = tokenAt(view.tree, start);
             if (word?.kind === 'atom' && (start === end || (start === word.start && end === word.end))) {
               const binding = resolve(view.symbols, word.text, word.start);
-              if (binding?.scope) localOffset = binding.selection.start;
+              if (binding && (binding.scope || binding.selection === word ||
+                  (start !== end && (binding.kind === 'function' || binding.kind === 'variable')))) {
+                bindingOffset = binding.selection.start;
+              }
             }
           }
-          if (kind !== 'check' && kind !== 'types' && localOffset === undefined) {
+          if (kind !== 'check' && kind !== 'types' && bindingOffset === undefined) {
             const source = doc.getText();
             const span = expressionSpan(source, view.tree, { start, end }, kind !== 'expression');
+            if (kind !== 'expand') checkContext(view.tree, view.symbols, span);
             expression = source.slice(span.start, span.end);
           }
-          const types = kind === 'types' || localOffset !== undefined ? fileQuery(view.symbols) : undefined;
+          const types = kind === 'types' || bindingOffset !== undefined ? fileQuery(view.symbols) : undefined;
           const query = types ?? (kind === 'check' || kind === 'types' ? undefined : expressionQuery(kind, expression));
           const result = await checkFile(executable(doc.uri), file, cwd, controller.signal, query?.code);
           if (controller.signal.aborted || doc.version !== version || doc.isClosed) return;
@@ -124,9 +130,9 @@ export function registerCommands(context: vscode.ExtensionContext, hints: Hints)
               if (types) {
                 const data = readTypes(types, result.output, view.symbols, parameterForms(view.tree));
                 hints.set(doc, data);
-                if (localOffset !== undefined) {
-                  void vscode.window.showInformationMessage(data.get(localOffset)?.type ??
-                    ui('No unambiguous type for this local.', 'この変数の型を特定できません。'));
+                if (bindingOffset !== undefined) {
+                  void vscode.window.showInformationMessage(data.get(bindingOffset)?.type ??
+                    ui('No unambiguous type for this symbol.', 'この名前の型を特定できません。'));
                 } else {
                   vscode.window.setStatusBarMessage(ui('Carp: Types updated', 'Carp: 推論型を更新しました'), 3500);
                 }

@@ -60,7 +60,7 @@ VS Code 1.96 以降の拡張機能ビューから「VSIX からのインスト�
 Carp 0.5.5 では `bump` の引数に `: Int`、引数リストの後に `→ Int` が表示されます。`(doubled 21)` の中にカーソルを置くと、通常の展開では `(+ 21 21)`、型解決後は `(Int.+ 21 21)` を比較できます。元のファイルは変更されません。
 
 - 推論結果はファイルの編集やクローズで消えます。依存先を変更したときも再実行してください。`carp.inlayHints` をオフにするとホバーのみになります。行内表示には VS Code のインレイヒントも有効にしてください。
-- 式やマクロはファイルを読み込んだ後のトップレベルで調べます。関数の外から参照できない引数を含む式は失敗する場合があります。引数単体はファイルの型推論で確認できます。出力形式が異なるバージョンでは結果を取得できない場合があります。
+- 式やマクロはファイルを読み込んだ後のトップレベルで調べます。外側のローカル変数に依存する式では、同名のグローバル値との取り違えを防ぐため、型の問い合わせと型解決後の展開を中止します。変数単体はファイルの型推論で確認できます。出力形式が異なるバージョンでは結果を取得できない場合があります。
 
 ### 同じ名前の関数が複数あるとき
 
@@ -71,6 +71,7 @@ Carp 0.5.5 では `bump` の引数に `: Int`、引数リストの後に `→ In
 - [Carp Core の固定版](https://github.com/carp-lang/Carp/tree/9f6fa9c11989eadc272ec8b10eab6eb873ae0aa5) と [日本語ドキュメント](https://github.com/oz-coden/carp-language-documents-for-japanese/tree/b4a144316cd92cf7ac6369e67e38b38cc9f5b4c6) の48モジュール・グローバル定義2ページを収録しています。全1,259項目のうち、原文に説明のある1,002項目に日英の要約があります。インストール済みの Carp と異なる場合があります。
 - 編集時の診断は括弧と文字列の閉じ忘れなどに限定しています。型検査にはチェックコマンドを使います。
 - 定義の検索はファイル内の変数、引数、モジュールなどを優先します。`let`、`for`、`foreach`、`match`、`match-ref` のローカル変数を区別します。同じワークスペースフォルダーで開いている Carp ファイルと、検索で見つかる最大200件の `.carp` ファイルを調べます。開いていないファイルは 512 KiB 以下が対象です。参照先は構文から特定します。展開結果や推論型による絞り込みは行いません。
+- ディスク検索では `.git`、`node_modules`、`.vscode-test`、`out`、`build` を除きます。検索件数の上限を超えたり、読み取れないファイルがあったり、候補のうち開いていないファイルの合計が 12 MiB を超えたりすると、ファイルをまたぐリネームを中止します。
 
 ## English guide
 
@@ -92,7 +93,7 @@ Use Shift+F12 on a symbol to list references. F2 renames user functions, values,
 Save the [macro example](#型とマクロ展開を試す) in a separate file and use the editor context menu. These results were checked with Carp 0.5.5. Compiler output may vary in other versions.
 
 - **Carp: Infer Types in Saved File** shows parameter and return types, values and unambiguous locals in hovers and inline. Expect `: Int` and `→ Int` on `bump`. Edits, closing the file or **Carp: Clear Inferred Types** discard the results. Run inference again after changing dependencies. Set `carp.inlayHints` to false for hover only.
-- **Carp: Show Expression Type** inspects one selection, a local under the cursor or the enclosing call. The compiler evaluates standalone queries at the top level after loading the file, so expressions that depend on local bindings may fail.
+- **Carp: Show Expression Type** inspects one selection, a local under the cursor or the enclosing call. Standalone queries run at the top level after the file loads. Type queries and typed previews stop if a local from an outer scope could be confused with a global. Inspect the binding in the saved file in that case.
 - Place the cursor inside `(doubled 21)`. **Carp: Preview Macro Expansion** shows `(+ 21 21)` and **Carp: Preview Typed Expansion** shows `(Int.+ 21 21)`. Both open a read-only comparison with the source.
 
 If multiple imported Core modules define the same name, hover, signature help and Go to Definition show the alternatives. For example, qualify `length` as `String.length` or `Array.length` to select a specific one.

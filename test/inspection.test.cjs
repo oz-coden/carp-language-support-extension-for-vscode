@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const { parse } = require('../out/syntax');
 const { collect } = require('../out/symbols');
 const { checkFile } = require('../out/compiler');
-const { expressionSpan, expressionQuery, fileQuery, readExpression, readTypes, parameterForms } =
+const { checkContext, expressionSpan, expressionQuery, fileQuery, readExpression, readTypes, parameterForms } =
   require('../out/inspection');
 
 const failed = reason => error => error.reason === reason;
@@ -29,6 +29,22 @@ test('preview uses a single selected form or the innermost complete call', () =>
   for (const [start, end] of [[0, 12], [19, 21], [0, source.length], [9, 10]]) {
     assert.throws(() => select(start, end), failed('invalid'));
   }
+});
+
+test('standalone type queries cannot silently substitute a shadowed global for a free local', () => {
+  function check(source, code) {
+    const tree = parse(source);
+    const start = source.indexOf(code);
+    assert.ok(start >= 0);
+    return checkContext(tree, collect(source, tree), { start, end: start + code.length });
+  }
+  const text = '(def x 42) (defn our-id [n] n) (defn echo [x] (our-id x)) (echo true)';
+  assert.throws(() => check(text, '(our-id x)'), failed('context'));
+  assert.throws(() => check('(let [x 1] (f x))', '(f x)'), failed('context'));
+  assert.throws(() => check('(defmodule M (def v 1) (f v))', '(f v)'), failed('context'));
+  check(text, '(echo true)');
+  check('(defmodule M (def v 1) (f M.v))', '(f M.v)');
+  check('(let [x 1] (f x))', '(let [x 1] (f x))');
 });
 
 test('queries keep quotes and newlines as raw string data and require a complete response', () => {

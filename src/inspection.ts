@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { stripVTControlCharacters } from 'node:util';
-import { Binding, Symbols } from './symbols';
+import { Binding, Symbols, resolve } from './symbols';
 import { Form, Span, Syntax, parse } from './syntax';
 
 export type InspectionKind = 'types' | 'expression' | 'expand' | 'compiled';
@@ -19,7 +19,7 @@ export interface FileQuery extends Query {
   bindings: Binding[];
 }
 
-export type QueryError = 'empty' | 'invalid' | 'tooLong' | 'missing';
+export type QueryError = 'empty' | 'invalid' | 'tooLong' | 'missing' | 'context';
 export class InspectionError extends Error {
   constructor(readonly reason: QueryError) { super(reason); }
 }
@@ -92,6 +92,21 @@ export function expressionSpan(source: string, tree: Syntax, selection: Span, re
   }
   if (!best) throw new InspectionError('invalid');
   return { start: best.start, end: best.end };
+}
+
+// --eval-postload runs at the top level. A free variable could resolve to a
+// different global with the same name and produce a plausible but incorrect type.
+export function checkContext(tree: Syntax, symbols: Symbols, span: Span) {
+  for (const word of tree.tokens) {
+    if (word.start >= span.end) break;
+    if (word.start < span.start || word.kind !== 'atom') continue;
+    const target = resolve(symbols, word.text, word.start);
+    if (!target || (target.selection.start >= span.start && target.selection.end <= span.end)) continue;
+    if (target.scope || (target.full !== word.text && symbols.modules.some(m =>
+      m.start <= word.start && m.end > word.start && m.start < span.start))) {
+      throw new InspectionError('context');
+    }
+  }
 }
 
 export function expressionQuery(kind: Exclude<InspectionKind, 'types'>, code: string): Query {
