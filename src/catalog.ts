@@ -74,7 +74,7 @@ export function qualified(entry: Entry) {
 
 export function links(entry: Entry) {
   return {
-    docs: 'https://github.oz-coden.com/carp-language-documents-for-japanese/api/core/' +
+    docs: 'https://github.oz-coden.com/carp-docs-ja/api/core/' +
       encodeURIComponent(entry.page) + '.html#' + encodeURIComponent(entry.name),
     source: 'https://github.com/carp-lang/Carp/blob/9f6fa9c11989eadc272ec8b10eab6eb873ae0aa5/' +
       entry.source + '#L' + entry.line,

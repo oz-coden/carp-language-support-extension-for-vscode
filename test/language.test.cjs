@@ -76,7 +76,9 @@ test('complete bilingual data, imported module and stable source links', () => {
   assert.match(entry.ja, /配列の長さ/);
   assert.match(entry.en, /length of the array/);
   assert.match(links(entry).source, /ArrayTemplates\.hs#L461$/);
-  assert.match(links(catalog.all.get('++')).docs, /%20in%20Macros\.carp\.html#%2B%2B$/);
+  assert.equal(links(entry).docs, 'https://github.oz-coden.com/carp-docs-ja/api/core/Array.html#length');
+  assert.equal(links(catalog.all.get('++')).docs,
+    'https://github.oz-coden.com/carp-docs-ja/api/core/Globals%20in%20Macros.carp.html#%2B%2B');
   assert.ok(catalog.members.get('Dynamic.String').size > 1);
   assert.ok(catalog.members.get('Array').has('copy-map'));
   assert.ok(!catalog.members.get('Array').has('map'));

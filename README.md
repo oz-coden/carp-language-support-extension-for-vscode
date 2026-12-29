@@ -23,7 +23,7 @@ Save this as `hello.carp`. Hover over `Array.length` to see its type and descrip
   (println* (count-items [10 20 30])))
 ```
 
-**日本語ドキュメント**　[ヘルプ索引](https://github.oz-coden.com/carp-language-documents-for-japanese/) · [言語ガイド](https://github.oz-coden.com/carp-language-documents-for-japanese/docs/LanguageGuide-JP.html) · [標準 API 一覧](https://github.oz-coden.com/carp-language-documents-for-japanese/api/core/index.html) · [Array.length の説明](https://github.oz-coden.com/carp-language-documents-for-japanese/api/core/Array.html#length)
+**日本語ドキュメント**　[ヘルプ索引](https://github.oz-coden.com/carp-docs-ja/) · [言語ガイド](https://github.oz-coden.com/carp-docs-ja/docs/LanguageGuide-JP.html) · [標準 API 一覧](https://github.oz-coden.com/carp-docs-ja/api/core/index.html) · [Array.length の説明](https://github.oz-coden.com/carp-docs-ja/api/core/Array.html#length)
 
 ## 機能 / Features
 
@@ -53,6 +53,6 @@ Use Node.js 24 and npm from the repository root. Run `npm ci --ignore-scripts` o
 
 ## 出典 / Credits
 
-[Carp Core](https://github.com/carp-lang/Carp/tree/9f6fa9c11989eadc272ec8b10eab6eb873ae0aa5) と [Carp 日本語ドキュメント](https://github.com/oz-coden/carp-language-documents-for-japanese) の固定版から、1,259 項目の型・使用形式と、説明文がある 1,002 項目の日英要約を収録しています。インストールした Carp の版によって内容が異なる場合があります。
+[Carp Core](https://github.com/carp-lang/Carp/tree/9f6fa9c11989eadc272ec8b10eab6eb873ae0aa5) と [Carp 日本語ドキュメント](https://github.com/oz-coden/carp-docs-ja) の固定版から、1,259 項目の型・使用形式と、説明文がある 1,002 項目の日英要約を収録しています。インストールした Carp の版によって内容が異なる場合があります。
 
 The offline catalog contains 1,259 entries, including 1,002 bilingual summaries. It is a snapshot and may differ from the installed compiler. See [data credits](data/NOTICE.md) and the [Apache 2.0 license for the reference data](data/LICENSE.txt).
