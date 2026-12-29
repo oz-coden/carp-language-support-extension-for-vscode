@@ -8,11 +8,18 @@ npm test
 npm run package
 ```
 
-The package command compiles TypeScript and writes `carp-0.2.0.vsix`. Install it through the Extensions view or run `code --install-extension carp-0.2.0.vsix`. For an interactive development session, run `npm run watch` and press F5 in VS Code.
+The package command compiles TypeScript and writes `carp-0.3.0.vsix`. Install it through the Extensions view or run `code --install-extension carp-0.3.0.vsix`. For an interactive development session, run `npm run watch` and press F5 in VS Code.
+
+## Language server
+
+The build type-checks the project and emits JavaScript into `out` for unit tests. esbuild creates two separate Node bundles in `dist`. The server bundle has no VS Code dependency. The client uses the VS Code API, starts the server over stdio and provides virtual Core reference documents, REPL commands and expansion previews.
+
+Run `npm run package:server` with Python 3.11 or newer on PATH as `python` to create the standalone ZIP. See [server setup](SERVER.md) for launch flags, compiler commands and client configuration.
 
 ## Tests
 
 - `npm test` runs the parser, binding, rename, expansion, inference, Core data, compiler output, localization and TextMate tests. To include the optional live compiler checks for diagnostics, inference and macro expansion with Carp 0.5.5, set `CARP_DIR` and set `CARP_BIN` to the absolute path of the Carp executable.
+- `test/server.test.cjs` launches the bundled server with a new working directory and uses real JSON-RPC messages. Set `CARP_SERVER_PATH` to the absolute path of an extracted `dist/server.cjs` to test a standalone archive.
 - `npm run test:host` launches a disposable VS Code profile and runs the extension against a temporary workspace. Set `VSCODE_EXECUTABLE_PATH` to use a local executable or `VSCODE_VERSION` to select a download. The packaged extension is checked on Linux with the minimum supported and stable VS Code versions and on Windows with stable VS Code. The terminal and mock compiler integration tests run on Linux. Set `CARP_EXTENSION_DIR` to the absolute path of the extracted `extension` directory to test a VSIX.
 - For a manual REPL check, open a trusted folder with Carp configured, select `(+ 2 3)` in a Carp file and run **Carp: Send Selection to REPL**. Check the result in the integrated terminal. Repeat in Restricted Mode to verify that execution is unavailable.
 
@@ -27,4 +34,4 @@ python3 scripts/generate_api.py ../carp-docs
 git diff --exit-code -- data
 ```
 
-The generator checks the documentation revision, uses its snapshot validator and preserves the data license. When changing revisions, update the source URL in `src/catalog.ts`, regenerate the data and review the counts, tests and attribution. The VSIX does not contain Python, an external language server or a Carp executable.
+The generator checks the documentation revision, uses its snapshot validator and preserves the data license. When changing revisions, update the source URL in `src/catalog.ts`, regenerate the data and review the counts, tests and attribution. The VSIX includes the language server. Python and the Carp compiler are not bundled.

@@ -83,6 +83,7 @@ export function links(entry: Entry) {
 
 export class Catalog {
   readonly all = new Map<string, Entry>();
+  readonly sources = new Map<Entry, { filename: string; line: number }>();
   // Each module also has an entry in its parent, even when there is no module description.
   readonly members = new Map<string, Map<string, Entry | undefined>>();
 
@@ -94,7 +95,9 @@ export class Catalog {
     for (const file of fs.readdirSync(dir).sort()) {
       if (!/^api-\d+\.json$/.test(file)) continue;
       const rows: Entry[] = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
-      for (const entry of rows) {
+      for (const [index, entry] of rows.entries()) {
+        // The catalog generator writes one entry per line after the opening bracket.
+        this.sources.set(entry, { filename: path.join(dir, file), line: index + 1 });
         const full = qualified(entry);
         this.all.set(full, entry);
         const parts = full.split('.');

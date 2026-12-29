@@ -4,9 +4,11 @@ English and Japanese language tools for [Carp](https://github.com/carp-lang/Carp
 
 VS Code で Carp を書くための非公式拡張です。標準 API の説明を日英で引けます。補完、ホバー、定義ジャンプ、整形には Carp のインストールもネット接続も不要です。
 
+VS Code では拡張に同梱した言語サーバーが自動で起動します。外部の Node.js は不要です。Neovim など他のエディタでは [言語サーバーの設定ガイド](SERVER.md) を参照してください。
+
 ## 最初の一歩
 
-VS Code 1.96 以降の拡張機能ビューから「VSIX からのインストール」を選び、`carp-0.2.0.vsix` を指定します。ソースから作る場合は [開発ガイド](vsc-extension-quickstart.md) を参照してください。
+VS Code 1.96 以降の拡張機能ビューから「VSIX からのインストール」を選び、`carp-0.3.0.vsix` を指定します。ソースから作る場合は [開発ガイド](vsc-extension-quickstart.md) を参照してください。
 
 `hello.carp` に次のコードを書いてみてください。
 
@@ -71,9 +73,11 @@ Carp 0.5.5 では `bump` の引数に `: Int`、引数リストの後に `→ In
 - [Carp Core の固定版](https://github.com/carp-lang/Carp/tree/9f6fa9c11989eadc272ec8b10eab6eb873ae0aa5) と [日本語ドキュメント](https://github.com/oz-coden/carp-language-documents-for-japanese/tree/b4a144316cd92cf7ac6369e67e38b38cc9f5b4c6) の48モジュール・グローバル定義2ページを収録しています。全1,259項目のうち、原文に説明のある1,002項目に日英の要約があります。インストール済みの Carp と異なる場合があります。
 - 編集時の診断は括弧と文字列の閉じ忘れなどに限定しています。型検査にはチェックコマンドを使います。
 - 定義の検索はファイル内の変数、引数、モジュールなどを優先します。`let`、`for`、`foreach`、`match`、`match-ref` のローカル変数を区別します。同じワークスペースフォルダーで開いている Carp ファイルと、検索で見つかる最大200件の `.carp` ファイルを調べます。開いていないファイルは 512 KiB 以下が対象です。参照先は構文から特定します。展開結果や推論型による絞り込みは行いません。
-- ディスク検索では `.git`、`node_modules`、`.vscode-test`、`out`、`build` を除きます。検索件数の上限を超えたり、読み取れないファイルがあったり、候補のうち開いていないファイルの合計が 12 MiB を超えたりすると、ファイルをまたぐリネームを中止します。
+- ディスク検索では `.git`、`node_modules`、`.vscode-test`、`out`、`build` を除きます。検索件数の上限を超えたり、読み取れないファイルがあったり、走査した項目が50,000件を超えたり、候補のうち開いていないファイルの合計が 12 MiB を超えたりすると、ファイルをまたぐリネームを中止します。
 
 ## English guide
+
+The extension starts the bundled Carp language server over stdio. No separate Node.js installation is required for VS Code. For Neovim or another LSP client, see the [standalone server guide](SERVER.md).
 
 Install the VSIX using **Extensions → Install from VSIX…** in VS Code 1.96 or newer. See the [development guide](vsc-extension-quickstart.md) to build it locally. Open the example above in a `.carp` file.
 
@@ -98,7 +102,7 @@ Save the [macro example](#型とマクロ展開を試す) in a separate file and
 
 If multiple imported Core modules define the same name, hover, signature help and Go to Definition show the alternatives. For example, qualify `length` as `String.length` or `Array.length` to select a specific one.
 
-The catalog is a pinned snapshot of 1,259 entries with 1,002 bilingual descriptions. Your installed compiler may differ. Navigation is syntax-based and does not expand macros or infer types. Cross-file lookup uses open Carp documents in the current workspace folder and searches up to 200 files, skipping unopened files larger than 512 KiB. Cross-file rename stops on incomplete scans, unreadable files or more than 12 MiB of matching unopened sources. The search excludes `.git`, `node_modules`, `.vscode-test`, `out` and `build` directories.
+The catalog is a pinned snapshot of 1,259 entries with 1,002 bilingual descriptions. Your installed compiler may differ. Navigation is syntax-based and does not expand macros or infer types. Cross-file lookup uses open Carp documents in the current workspace folder and searches up to 200 files, skipping unopened files larger than 512 KiB. Cross-file rename stops on incomplete scans, unreadable files, more than 50,000 directory entries or more than 12 MiB of matching unopened sources. The search excludes `.git`, `node_modules`, `.vscode-test`, `out` and `build` directories.
 
 ## Attribution
 

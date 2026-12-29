@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { ui } from './completion';
+import { ui } from './ui';
 
 // Both sides of the diff are immutable snapshots. A later edit cannot silently change either side.
 export class Preview implements vscode.TextDocumentContentProvider, vscode.Disposable {

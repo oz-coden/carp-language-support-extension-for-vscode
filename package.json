@@ -3,18 +3,19 @@
   "displayName": "Carp Language Support",
   "description": "%description%",
   "publisher": "oz-coden",
-  "version": "0.2.0",
-  "main": "./out/extension.js",
+  "version": "0.3.0",
+  "main": "./dist/extension.cjs",
   "activationEvents": [
     "onLanguage:carp"
   ],
   "scripts": {
     "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./",
+    "compile": "tsc -p ./ && node scripts/bundle.cjs",
+    "watch": "node scripts/bundle.cjs --watch",
     "test": "npm run compile && node --test test/*.test.cjs",
     "test:host": "npm run compile && node test/run-host.cjs",
-    "package": "vsce package --no-dependencies --skip-license"
+    "package": "vsce package --no-dependencies --skip-license",
+    "package:server": "npm run compile && python scripts/package_server.py"
   },
   "engines": {
     "vscode": "^1.96.0"
@@ -177,9 +178,14 @@
     "@types/vscode": "1.96.0",
     "@vscode/test-electron": "4.0.0",
     "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
     "typescript": "^6.0.3",
+    "vscode-languageclient": "9.0.1",
+    "vscode-languageserver": "9.0.1",
+    "vscode-languageserver-textdocument": "1.0.12",
     "vscode-oniguruma": "2.0.1",
-    "vscode-textmate": "9.4.1"
+    "vscode-textmate": "9.4.1",
+    "vscode-uri": "3.1.0"
   },
   "repository": {
     "type": "git",
@@ -189,7 +195,8 @@
     "Carp",
     "Lisp",
     "Japanese",
-    "IntelliSense"
+    "IntelliSense",
+    "LSP"
   ],
   "capabilities": {
     "untrustedWorkspaces": {

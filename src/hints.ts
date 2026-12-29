@@ -1,47 +1,41 @@
-import * as vscode from 'vscode';
+import { InlayHint, InlayHintKind, Range } from 'vscode-languageserver/node';
+import { TextDocument } from 'vscode-languageserver-textdocument';
+import { compare } from './documents';
 import type { Inferred } from './inspection';
 
 type State = { version: number; types: Map<number, Inferred> };
 
-// Providers are read-only. Neither hovering nor asking for hints runs the compiler.
-export class Hints implements vscode.InlayHintsProvider, vscode.Disposable {
-  private readonly cache = new WeakMap<vscode.TextDocument, State>();
-  private readonly changes = new vscode.EventEmitter<void>();
-  readonly onDidChangeInlayHints = this.changes.event;
+// Inlay hint and hover requests never run the compiler.
+export class Hints {
+  private readonly cache = new WeakMap<TextDocument, State>();
 
-  set(doc: vscode.TextDocument, types: Map<number, Inferred>) {
+  constructor(private readonly refresh: () => void) {}
+
+  set(doc: TextDocument, types: Map<number, Inferred>) {
     this.cache.set(doc, { version: doc.version, types });
-    this.changes.fire();
+    this.refresh();
   }
 
-  clear(doc: vscode.TextDocument) {
-    if (this.cache.delete(doc)) this.changes.fire();
+  clear(doc: TextDocument) {
+    if (this.cache.delete(doc)) this.refresh();
   }
 
-  refresh() { this.changes.fire(); }
-
-  private current(doc: vscode.TextDocument) {
+  private current(doc: TextDocument) {
     const state = this.cache.get(doc);
     if (state?.version === doc.version) return state.types;
   }
 
-  typeAt(doc: vscode.TextDocument, start: number) {
+  typeAt(doc: TextDocument, start: number) {
     return this.current(doc)?.get(start)?.type;
   }
 
-  provideInlayHints(doc: vscode.TextDocument, range: vscode.Range) {
-    const result: vscode.InlayHint[] = [];
-    const types = this.current(doc);
-    if (!types || !vscode.workspace.getConfiguration('carp', doc.uri).get<boolean>('inlayHints', true)) return result;
-    for (const item of types.values()) {
-      const at = doc.positionAt(item.at);
-      if (!range.contains(at)) continue;
-      const hint = new vscode.InlayHint(at, item.label, vscode.InlayHintKind.Type);
-      hint.tooltip = new vscode.MarkdownString().appendCodeblock(item.type, 'carp');
-      result.push(hint);
+  provide(doc: TextDocument, range: Range) {
+    const result: InlayHint[] = [];
+    for (const item of this.current(doc)?.values() ?? []) {
+      const position = doc.positionAt(item.at);
+      if (compare(position, range.start) < 0 || compare(position, range.end) > 0) continue;
+      result.push({ position, label: item.label, kind: InlayHintKind.Type, tooltip: item.type });
     }
-    return result.sort((a, b) => a.position.compareTo(b.position));
+    return result.sort((a, b) => compare(a.position, b.position));
   }
-
-  dispose() { this.changes.dispose(); }
 }
