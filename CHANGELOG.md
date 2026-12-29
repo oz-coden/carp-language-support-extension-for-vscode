@@ -1,9 +1,13 @@
-# Change Log
+# Changelog
 
-All notable changes to the "carp" extension will be documented in this file.
+## 0.1.0
 
-Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
+- Add an offline English and Japanese Core catalog, API search, completion, hover, signature help and read-only reference documents.
+- Add document symbols and go-to-definition for local bindings, modules and workspace declarations.
+- Handle reader macros, character literals, patterns, raw strings and comments in syntax analysis and indentation.
+- Add live delimiter checks, manual compiler diagnostics and trusted REPL commands.
+- Localize the command palette and settings for English and Japanese.
 
-## [Unreleased]
+## 0.0.1
 
-- Initial release
+- Initial Carp language support, snippets and formatting.

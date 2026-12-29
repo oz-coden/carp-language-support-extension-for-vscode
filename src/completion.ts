@@ -34,9 +34,13 @@ function description(entry: Entry, lang: Language) {
   const text = new vscode.MarkdownString();
   const ja = lang === 'ja';
   const url = links(entry);
-  text.appendCodeblock(qualified(entry) + ' : ' + entry.signature, 'carp');
+  text.appendCodeblock(qualified(entry) + (entry.signature ? ' : ' + entry.signature : ''), 'carp');
   if (entry.usage) text.appendCodeblock(entry.usage, 'carp');
-  if (entry[lang]) text.appendText(entry[lang]);
+  if (entry[lang]) {
+    // Keep Markdown escaping while allowing long descriptions to wrap between words.
+    const plain = new vscode.MarkdownString().appendText(entry[lang]);
+    text.appendMarkdown(plain.value.replaceAll('&nbsp;', ' '));
+  }
   // Only fixed, generated URLs may be rendered as Markdown. Never trust command links.
   text.appendMarkdown('\n\n[' + (ja ? '日英リファレンス' : 'Bilingual reference') + '](' + url.docs +
     ') · [' + (ja ? 'ソース' : 'Source') + '](' + url.source + ')');
@@ -159,7 +163,7 @@ export function referenceText(catalog: Catalog, uri: vscode.Uri) {
   const entry = catalog.all.get(uri.path.slice(1, -3));
   if (!entry) return '';
   const url = links(entry);
-  const code = qualified(entry) + ' : ' + entry.signature + (entry.usage ? '\n' + entry.usage : '');
+  const code = qualified(entry) + (entry.signature ? ' : ' + entry.signature : '') + (entry.usage ? '\n' + entry.usage : '');
   return [
     '# ' + qualified(entry), '```carp\n' + code + '\n```',
     entry.ja, entry.en, '[API](' + url.docs + ') · [Source](' + url.source + ')',

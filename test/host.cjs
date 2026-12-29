@@ -24,7 +24,7 @@ exports.run = async () => {
   assert.equal((map.range.replacing ?? map.range).start.character, 7);
   assert.match(map.documentation.value, /各要素/);
   await lang('en');
-  assert.match(await hover(), /length of the array/);
+  assert.match((await hover()).replaceAll('&nbsp;', ' '), /length of the array/);
   const sig = await run('vscode.executeSignatureHelpProvider', uri, pos(3, 18));
   assert.match(sig.signatures[0].label, /copy-map f a/);
   assert.equal(sig.activeParameter, 1);
