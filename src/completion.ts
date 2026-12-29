@@ -1,210 +1,142 @@
-import * as vscode from 'vscode';
-import type { Hints } from './hints';
-import { Catalog, Entry, Language, callAt, groupRest, keywords, language, links, parameterLabels, qualified } from './catalog';
-import { Syntax, completionSpan, delimiterProblems, parse, tokenAt } from './syntax';
-import { Binding, Symbols, SymbolKind, candidateNames, collect, namespaces, resolve, visible } from './symbols';
+import {
+  ClientCapabilities, CompletionItem, CompletionItemKind, Hover, MarkupContent, MarkupKind,
+  Position, SignatureHelp, SignatureInformation, TextEdit,
+} from 'vscode-languageserver/node';
+import { TextDocument } from 'vscode-languageserver-textdocument';
+import { Catalog, Entry, Language, callAt, groupRest, keywords, links, parameterLabels, qualified } from './catalog';
+import { rangeOf, snapshot } from './documents';
+import { Hints } from './hints';
+import { completionSpan, tokenAt } from './syntax';
+import { Binding, SymbolKind, candidateNames, namespaces, resolve, visible } from './symbols';
 
-export const japanese = /^ja(?:-|$)/i.test(vscode.env.language);
-export const ui = (en: string, ja: string) => japanese ? ja : en;
-
-function docsLanguage(uri?: vscode.Uri) {
-  return language(vscode.workspace.getConfiguration('carp', uri).get<string>('documentationLanguage'),
-    vscode.env.language);
-}
-
-type Snapshot = { version: number; tree: Syntax; symbols: Symbols };
-const cache = new WeakMap<vscode.TextDocument, Snapshot>();
-
-export function problemsFor(document: vscode.TextDocument) {
-  const known = cache.get(document);
-  if (known?.version === document.version) return known.tree.problems;
-  cache.delete(document);
-  return delimiterProblems(document.getText());
-}
-
-export function snapshot(document: vscode.TextDocument) {
-  const known = cache.get(document);
-  if (known?.version === document.version) return known;
-  const source = document.getText();
-  const tree = parse(source);
-  let symbols: Symbols | undefined;
-  const result = {
-    version: document.version, tree,
-    get symbols() { return symbols ??= collect(source, tree); },
-  };
-  cache.set(document, result);
-  return result;
-}
-
-const kinds: Record<SymbolKind, vscode.CompletionItemKind> = {
-  module: vscode.CompletionItemKind.Module, function: vscode.CompletionItemKind.Function,
-  variable: vscode.CompletionItemKind.Variable, parameter: vscode.CompletionItemKind.Variable,
-  type: vscode.CompletionItemKind.Struct, macro: vscode.CompletionItemKind.Function,
+const kinds: Record<SymbolKind, CompletionItemKind> = {
+  module: CompletionItemKind.Module, function: CompletionItemKind.Function, type: CompletionItemKind.Struct,
+  variable: CompletionItemKind.Variable, parameter: CompletionItemKind.Variable, macro: CompletionItemKind.Function,
 };
 
-function description(entry: Entry, lang: Language) {
-  const text = new vscode.MarkdownString();
-  const ja = lang === 'ja';
-  const url = links(entry);
-  text.appendCodeblock(qualified(entry) + (entry.signature ? ' : ' + entry.signature : ''), 'carp');
-  if (entry.usage) text.appendCodeblock(entry.usage, 'carp');
-  if (entry[lang]) {
-    // Keep Markdown escaping while allowing long descriptions to wrap between words.
-    const plain = new vscode.MarkdownString().appendText(entry[lang]);
-    text.appendMarkdown(plain.value.replaceAll('&nbsp;', ' '));
-  }
-  // Only fixed, generated URLs may be rendered as Markdown. Never trust command links.
-  text.appendMarkdown('\n\n[' + (ja ? '日英リファレンス' : 'Bilingual reference') + '](' + url.docs +
-    ') · [' + (ja ? 'ソース' : 'Source') + '](' + url.source + ')');
-  return text;
+// Treat source documents and docstrings as plain text, including embedded Markdown.
+function escaped(value: string) {
+  return value.replace(/[\\`*_{}[\]()<>#+!|~]/g, '\\$&');
 }
 
-function localDescription(binding: Binding) {
-  const text = new vscode.MarkdownString().appendCodeblock(binding.signature, 'carp');
-  if (binding.annotation) text.appendCodeblock(binding.annotation, 'carp');
-  if (binding.documentation) text.appendText(binding.documentation);
-  return text;
+function content(markdown: boolean, text: string): MarkupContent {
+  return { kind: markdown ? MarkupKind.Markdown : MarkupKind.PlainText, value: text };
+}
+
+function code(s: string, markdown: boolean) {
+  if (!markdown) return s;
+  const fence = '`'.repeat(Math.max(3, (s.match(/`+/g) ?? []).reduce((n, v) => Math.max(n, v.length + 1), 0)));
+  return fence + 'carp\n' + s + '\n' + fence;
+}
+
+function description(entries: Entry[], lang: Language, md: boolean) {
+  return content(md, entries.map(entry => {
+    const url = links(entry);
+    const name = qualified(entry) + (entry.signature ? ' : ' + entry.signature : '');
+    const docs = entry[lang];
+    return [code(name, md), entry.usage && code(entry.usage, md), md ? escaped(docs) : docs,
+      md && '[' + (lang === 'ja' ? '日英リファレンス' : 'Bilingual reference') + '](' + url.docs +
+        ') · [' + (lang === 'ja' ? 'ソース' : 'Source') + '](' + url.source + ')',
+    ].filter(Boolean).join('\n\n');
+  }).join('\n\n---\n\n'));
+}
+
+function localDescription(binding: Binding, md: boolean, inferred?: string, lang?: Language) {
+  return content(md, [code(binding.signature, md), binding.annotation && code(binding.annotation, md),
+    binding.documentation && (md ? escaped(binding.documentation) : binding.documentation),
+    inferred && (lang === 'ja' ? '推論された型' : 'Inferred type'), inferred && code(inferred, md),
+  ].filter(Boolean).join('\n\n'));
 }
 
 function keyword(name: string, lang: Language) {
   if (Object.hasOwn(keywords, name)) return keywords[name][lang === 'ja' ? 1 : 0];
 }
 
-export class Assistance implements vscode.CompletionItemProvider, vscode.HoverProvider,
-  vscode.SignatureHelpProvider {
-  constructor(readonly catalog: Catalog, private readonly hints: Hints) {}
+export class Assistance {
+  constructor(private readonly catalog: Catalog, private readonly hints: Hints,
+    private readonly features: ClientCapabilities['textDocument']) {}
 
-  provideCompletionItems(doc: vscode.TextDocument, position: vscode.Position) {
+  complete(doc: TextDocument, position: Position, lang: Language) {
     const { tree, symbols } = snapshot(doc);
-    const at = doc.offsetAt(position);
-    const span = completionSpan(tree, at);
-    if (!span) return;
-    const lang = docsLanguage(doc.uri);
-    const range = new vscode.Range(doc.positionAt(span.start), doc.positionAt(span.end));
-    const items = new Map<string, vscode.CompletionItem>();
-    const add = (name: string, kind: vscode.CompletionItemKind, detail: string,
-      documentation?: string | vscode.MarkdownString) => {
+    const span = completionSpan(tree, doc.offsetAt(position));
+    if (!span) return [];
+    const md = !!this.features?.completion?.completionItem?.documentationFormat?.includes('markdown');
+    const range = rangeOf(doc, span);
+    const items = new Map<string, CompletionItem>();
+    const add = (name: string, kind: CompletionItemKind, detail: string, documentation?: string | MarkupContent) => {
       if (items.has(name) || !name.startsWith(span.prefix)) return;
-      const item = new vscode.CompletionItem(name, kind);
-      item.detail = detail;
-      item.range = range;
-      item.documentation = documentation;
-      items.set(name, item);
+      items.set(name, { label: name, kind, detail, documentation, textEdit: TextEdit.replace(range, name) });
     };
     const qualifier = span.qualifier.slice(0, -1);
     for (const [name, binding] of visible(symbols, span.start, qualifier)) {
       if (name.startsWith(span.prefix)) {
         add(name, kinds[binding.kind], binding.annotation || binding.signature,
-          binding.documentation || binding.annotation ? localDescription(binding) : undefined);
+          binding.documentation || binding.annotation ? localDescription(binding, md) : undefined);
       }
     }
     const spaces = candidateNames(namespaces(symbols, span.start), qualifier);
     for (const ns of spaces) {
       for (const [name, entry] of this.catalog.members.get(ns) ?? []) {
         if (!name.startsWith(span.prefix) || items.has(name)) continue;
-        const kind = !entry || entry.kind === 'module' ? vscode.CompletionItemKind.Module :
-          entry.kind === 'def' ? vscode.CompletionItemKind.Constant : vscode.CompletionItemKind.Function;
+        const kind = !entry || entry.kind === 'module' ? CompletionItemKind.Module :
+          entry.kind === 'def' ? CompletionItemKind.Constant : CompletionItemKind.Function;
         const options = entry ? this.catalog.lookupAll(name, spaces) : [];
-        if (options.length > 1) {
-          const sources = options.map(qualified).join(' · ');
-          const docs = options.map(e => description(e, lang).value).join('\n\n---\n\n');
-          add(name, kind, sources, new vscode.MarkdownString(docs));
-        } else {
-          add(name, kind, entry?.signature || 'Module', entry && description(entry, lang));
-        }
+        const detail = options.length > 1 ? options.map(qualified).join(' · ') : entry?.signature || 'Module';
+        add(name, kind, detail, entry && description(options, lang, md));
       }
     }
     if (!span.qualifier) {
-      for (const name of Object.keys(keywords)) {
-        add(name, vscode.CompletionItemKind.Keyword, 'Carp', keyword(name, lang));
-      }
+      for (const name of Object.keys(keywords)) add(name, CompletionItemKind.Keyword, 'Carp', keyword(name, lang));
     }
     return [...items.values()];
   }
 
-  provideHover(doc: vscode.TextDocument, position: vscode.Position) {
+  hover(doc: TextDocument, position: Position, lang: Language): Hover | null {
     const { tree, symbols } = snapshot(doc);
-    const at = doc.offsetAt(position);
-    const t = tokenAt(tree, at);
-    if (t?.kind !== 'atom') return;
-    const lang = docsLanguage(doc.uri);
-    const range = new vscode.Range(doc.positionAt(t.start), doc.positionAt(t.end));
+    const t = tokenAt(tree, doc.offsetAt(position));
+    if (t?.kind !== 'atom') return null;
+    const md = !!this.features?.hover?.contentFormat?.includes('markdown');
+    const range = rangeOf(doc, t);
     const binding = resolve(symbols, t.text, t.start);
     if (binding) {
-      const contents = localDescription(binding);
       const inferred = this.hints.typeAt(doc, binding.selection.start);
-      if (inferred) {
-        contents.appendText(lang === 'ja' ? '推論された型' : 'Inferred type');
-        contents.appendCodeblock(inferred, 'carp');
-      }
-      return new vscode.Hover(contents, range);
+      return { contents: localDescription(binding, md, inferred, lang), range };
     }
     const entries = this.catalog.lookupAll(t.text, namespaces(symbols, t.start));
-    if (entries.length) return new vscode.Hover(entries.map(e => description(e, lang)), range);
+    if (entries.length) return { contents: description(entries, lang, md), range };
     const hint = keyword(t.text, lang);
-    if (hint) return new vscode.Hover(new vscode.MarkdownString().appendText(hint), range);
+    return hint ? { contents: content(md, hint), range } : null;
   }
 
-  provideSignatureHelp(doc: vscode.TextDocument, position: vscode.Position) {
+  signature(doc: TextDocument, position: Position, lang: Language): SignatureHelp | null {
     const { tree, symbols } = snapshot(doc);
     const call = callAt(tree, doc.offsetAt(position));
-    if (!call) return;
+    if (!call) return null;
     const { text, start } = call.head;
     const local = resolve(symbols, text, start);
-    const help = new vscode.SignatureHelp();
-    function add(name: string, params: string[], docs: vscode.MarkdownString) {
+    const signatures: SignatureInformation[] = [];
+    const info = this.features?.signatureHelp?.signatureInformation;
+    const md = !!info?.documentationFormat?.includes('markdown');
+    function add(name: string, params: string[], documentation: MarkupContent) {
       if (!params.length) return;
       let label = '(' + name;
       const parameters = params.map(param => {
         const offset = label.length + 1;
         label += ' ' + param;
-        return new vscode.ParameterInformation([offset, label.length]);
+        const span: [number, number] = [offset, label.length];
+        return { label: info?.parameterInformation?.labelOffsetSupport ? span : param };
       });
-      const info = new vscode.SignatureInformation(label + ')', docs);
-      info.parameters = parameters;
-      help.signatures.push(info);
+      signatures.push({ label: label + ')', documentation, parameters });
     }
     if (local) {
-      if (local.parameters) add(text, groupRest(local.parameters), localDescription(local));
+      if (local.parameters) add(text, groupRest(local.parameters), localDescription(local, md));
     } else {
       const entries = this.catalog.lookupAll(text, namespaces(symbols, start));
-      const lang = docsLanguage(doc.uri);
       for (const e of entries) {
-        add(entries.length > 1 ? qualified(e) : text, parameterLabels(e.usage, e.signature), description(e, lang));
+        add(entries.length > 1 ? qualified(e) : text, parameterLabels(e.usage, e.signature), description([e], lang, md));
       }
     }
-    if (!help.signatures.length) return;
-    help.activeParameter = Math.min(call.index, help.signatures[0].parameters.length - 1);
-    help.activeSignature = 0;
-    return help;
+    if (!signatures.length) return null;
+    return { signatures, activeSignature: 0, activeParameter: Math.min(call.index, signatures[0].parameters!.length - 1) };
   }
-
-  async search() {
-    const lang = docsLanguage(vscode.window.activeTextEditor?.document.uri);
-    const items = Array.from(this.catalog.all, ([label, entry]) => ({
-      label, description: entry.signature, detail: entry[lang] || undefined, entry,
-    }));
-    const choice = await vscode.window.showQuickPick(items, {
-      matchOnDetail: true, matchOnDescription: true,
-      placeHolder: ui('Search Carp Core by name, type or description', '名前・型・説明から Carp Core を検索'),
-    });
-    if (!choice) return;
-    const document = await vscode.workspace.openTextDocument(referenceUri(choice.entry));
-    await vscode.window.showTextDocument(document, { preview: true });
-  }
-}
-
-export function referenceUri(entry: Entry) {
-  return vscode.Uri.from({ scheme: 'carp-reference', path: '/' + qualified(entry) + '.md' });
-}
-
-export function referenceText(catalog: Catalog, uri: vscode.Uri) {
-  const entry = catalog.all.get(uri.path.slice(1, -3));
-  if (!entry) return '';
-  const url = links(entry);
-  const code = qualified(entry) + (entry.signature ? ' : ' + entry.signature : '') + (entry.usage ? '\n' + entry.usage : '');
-  return [
-    '# ' + qualified(entry), '```carp\n' + code + '\n```',
-    entry.ja, entry.en, '[API](' + url.docs + ') · [Source](' + url.source + ')',
-  ].filter(Boolean).join('\n\n') + '\n';
 }

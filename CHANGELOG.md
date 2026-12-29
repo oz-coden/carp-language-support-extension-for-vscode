@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Run editing features in a language server shared by VS Code and other stdio LSP clients.
+- Add incremental UTF-16 synchronization, bilingual hover and completion, workspace edits with document versions, and live syntax diagnostics over LSP.
+- Provide standalone compiler commands as an explicit startup option. Keep workspace trust checks, the Core API picker, terminal and diff views in the VS Code client.
+- Package a standalone server with the offline catalog, dependency notices and a Neovim setup example.
+
 ## 0.2.0
 
 - Find references and rename user-defined symbols across Carp files, including unsaved edits. Check for collisions and changes in scope before renaming.

@@ -4,6 +4,14 @@ const fs = require('node:fs');
 const run = (name, ...args) => vscode.commands.executeCommand(name, ...args);
 const pos = (line, column) => new vscode.Position(line, column);
 
+async function waitForDiagnostics(uri, predicate) {
+  for (let i = 0; i < 100; i++) {
+    if (predicate(vscode.languages.getDiagnostics(uri))) return;
+    await new Promise(resolve => setTimeout(resolve, 40));
+  }
+  assert.fail('Timed out waiting for language server diagnostics');
+}
+
 exports.run = async () => {
   const ext = vscode.extensions.getExtension('oz-coden.carp');
   assert.ok(ext);
@@ -123,7 +131,7 @@ exports.run = async () => {
   if (process.platform !== 'win32') {
     await settings.update('executablePath', process.env.CARP_TEST_CLI, vscode.ConfigurationTarget.Global);
     await run('carp.checkFile');
-    assert.ok(vscode.languages.getDiagnostics(uri).some(d => d.message === 'test diagnostic' && d.range.start.line === 2));
+    await waitForDiagnostics(uri, all => all.some(d => d.message === 'test diagnostic' && d.range.start.line === 2));
     const editor = await vscode.window.showTextDocument(doc);
     const input = process.env.CARP_TEST_CLI + '.input';
     assert.ok(!fs.existsSync(input));
@@ -141,7 +149,7 @@ exports.run = async () => {
     const edit = new vscode.WorkspaceEdit();
     edit.insert(uri, pos(8, 0), ';');
     await vscode.workspace.applyEdit(edit);
-    assert.ok(!vscode.languages.getDiagnostics(uri).some(d => d.source === 'Carp'));
+    await waitForDiagnostics(uri, all => !all.some(d => d.source === 'Carp'));
     await run('workbench.action.files.revert');
   }
   const inspected = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(root, 'inspect.carp'));
