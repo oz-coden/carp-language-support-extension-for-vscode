@@ -10,12 +10,16 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         vscode: ['1.96.0', stable]
+        include:
+          - os: windows-latest
+            vscode: stable
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -26,8 +30,14 @@ jobs:
       - run: npm test
       - run: npm run package
       - name: Test the packaged extension in VS Code
+        shell: bash
         env:
           VSCODE_VERSION: ${{ matrix.vscode }}
         run: |
-          unzip -q carp-*.vsix -d "$RUNNER_TEMP/package"
-          CARP_EXTENSION_DIR="$RUNNER_TEMP/package/extension" xvfb-run -a node test/run-host.cjs
+          unzip -q carp-*.vsix -d .vscode-test/package
+          export CARP_EXTENSION_DIR="$(node -p "require('path').resolve('.vscode-test/package/extension')")"
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            xvfb-run -a node test/run-host.cjs
+          else
+            node test/run-host.cjs
+          fi

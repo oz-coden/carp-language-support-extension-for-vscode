@@ -28,6 +28,7 @@ async function main() {
       '(defn multi [a ; first argument',
       '             b] (+ a b))',
       '(multi 1 2)',
+      '(Added.echo 7)',
     ].join('\n'));
     fs.writeFileSync(path.join(project, 'main.carp'), [
       '(defn greet [name] name)',

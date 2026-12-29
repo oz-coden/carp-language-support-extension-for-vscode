@@ -78,6 +78,20 @@ exports.run = async () => {
     const found = (hit.range ?? hit.targetRange).start;
     assert.ok(found.isEqual(pos(targetLine, targetColumn)), 'binding on ' + line + ' at ' + column);
   }
+  // Membership must refresh even if another editor adds or removes a file.
+  assert.equal((await jump(12, 3)).length, 0);
+  const added = vscode.Uri.joinPath(root, 'added.carp');
+  fs.writeFileSync(added.fsPath, '(defmodule Added (defn echo [x] x))');
+  const waitForCount = async count => {
+    for (let i = 0; i < 60; i++) {
+      if ((await jump(12, 3)).length === count) return;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.fail('Workspace definition count did not become ' + count);
+  };
+  await waitForCount(1);
+  fs.unlinkSync(added.fsPath);
+  await waitForCount(0);
   const overloads = await jump(6, 3);
   assert.deepEqual(overloads.map(loc => (loc.uri ?? loc.targetUri).path).sort(),
     ['/Array.length.md', '/String.length.md']);

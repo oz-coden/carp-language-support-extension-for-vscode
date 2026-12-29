@@ -52,19 +52,30 @@ const sizeLimit = 512 * 1024;
 
 export class Navigation implements vscode.DefinitionProvider, vscode.Disposable {
   private readonly cache = new Map<string, Promise<FileSymbols | undefined>>();
+  private readonly files = new Map<string, vscode.Uri[]>();
   private readonly watcher = vscode.workspace.createFileSystemWatcher('**/*.carp');
   private readonly invalidate = (uri: vscode.Uri) => this.cache.delete(uri.toString());
+  private readonly membershipChanged = (uri: vscode.Uri) => {
+    this.invalidate(uri);
+    this.files.clear();
+  };
+  private readonly changedFolders = vscode.workspace.onDidChangeWorkspaceFolders(() => {
+    this.files.clear();
+    this.cache.clear();
+  });
   private readonly saved = vscode.workspace.onDidSaveTextDocument(doc => this.invalidate(doc.uri));
 
   constructor(private readonly catalog: Catalog) {
     this.watcher.onDidChange(this.invalidate);
-    this.watcher.onDidCreate(this.invalidate);
-    this.watcher.onDidDelete(this.invalidate);
+    this.watcher.onDidCreate(this.membershipChanged);
+    this.watcher.onDidDelete(this.membershipChanged);
   }
 
   dispose() {
     this.watcher.dispose();
     this.saved.dispose();
+    this.changedFolders.dispose();
+    this.files.clear();
     this.cache.clear();
   }
 
@@ -106,8 +117,14 @@ export class Navigation implements vscode.DefinitionProvider, vscode.Disposable 
         if (!d.scope) matches.get(d.full)?.push(new vscode.Location(other.uri, rangeOf(other, d.selection)));
       }
     }
-    const files = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, '**/*.carp'),
-      '**/{.git,node_modules,.vscode-test,out,build}/**', fileLimit, cancel);
+    const key = folder.uri.toString();
+    let files = this.files.get(key);
+    if (!files) {
+      files = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, '**/*.carp'),
+        '**/{.git,node_modules,.vscode-test,out,build}/**', fileLimit, cancel);
+      if (cancel.isCancellationRequested) return [];
+      this.files.set(key, files);
+    }
     for (let start = 0; start < files.length && !cancel.isCancellationRequested; start += 6) {
       await Promise.all(files.slice(start, start + 6).map(async uri => {
         if (seen.has(uri.toString())) return;
