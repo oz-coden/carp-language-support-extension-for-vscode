@@ -8,6 +8,7 @@ import { Navigation, outline, rangeOf } from './navigation';
 export function activate(context: vscode.ExtensionContext) {
   const catalog = new Catalog();
   const assistance = new Assistance(catalog);
+  const navigation = new Navigation(catalog);
   const syntax = vscode.languages.createDiagnosticCollection('Carp syntax');
   const language = 'carp';
   const pending = new Map<string, NodeJS.Timeout>();
@@ -39,7 +40,7 @@ export function activate(context: vscode.ExtensionContext) {
   }
 
   context.subscriptions.push(
-    syntax, { dispose() { for (const timer of pending.values()) clearTimeout(timer); } },
+    syntax, navigation, { dispose() { for (const timer of pending.values()) clearTimeout(timer); } },
     vscode.workspace.onDidOpenTextDocument(refresh),
     vscode.workspace.onDidChangeTextDocument(e => { if (e.contentChanges.length) refresh(e.document); }),
     vscode.workspace.onDidCloseTextDocument(clear),
@@ -50,7 +51,7 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.languages.registerCompletionItemProvider(language, assistance, '.'),
     vscode.languages.registerHoverProvider(language, assistance),
     vscode.languages.registerSignatureHelpProvider(language, assistance, ' ', ','),
-    vscode.languages.registerDefinitionProvider(language, new Navigation(catalog)),
+    vscode.languages.registerDefinitionProvider(language, navigation),
     vscode.languages.registerDocumentSymbolProvider(language, { provideDocumentSymbols: outline }),
     vscode.languages.registerDocumentFormattingEditProvider(language, {
       provideDocumentFormattingEdits(doc, options) {

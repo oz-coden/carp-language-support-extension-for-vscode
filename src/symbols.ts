@@ -10,11 +10,14 @@ export interface Binding {
   signature: string;
   annotation?: string;
   documentation?: string;
+  parameters?: string[];
   scope?: Span;
 }
 type Namespace = Span & { name: string };
 export interface Symbols {
   definitions: Binding[];
+  exported: Map<string, Binding>;
+  locals: Map<string, Binding[]>;
   modules: Namespace[];
   imports: Namespace[];
 }
@@ -36,7 +39,9 @@ function contains(span: Span, point: number) {
 }
 
 export function collect(source: string, tree: Syntax): Symbols {
-  const result: Symbols = { definitions: [], modules: [], imports: [] };
+  const result: Symbols = {
+    definitions: [], modules: [], imports: [], exported: new Map(), locals: new Map(),
+  };
   const metadata = new Map<string, Pick<Binding, 'annotation' | 'documentation'>>();
   const root = { name: '', start: 0, end: tree.length + 1 };
   const pending = tree.forms.map(form => ({ form, module: root })).reverse();
@@ -82,6 +87,8 @@ export function collect(source: string, tree: Syntax): Symbols {
           source.slice(target.start, Math.min(last.end, target.start + 220)).replace(/\s+/g, ' ') + ')';
         result.definitions.push({
           name, full, kind, signature, selection: id.token, declaration: form,
+          parameters: args?.token.text === '[' && (kind === 'function' || kind === 'macro')
+            ? args.children.map(atom).filter(Boolean) : undefined,
         });
         if (kind === 'module') {
           module = { name: full, start: target.end, end: form.end + Number(!form.closed) };
@@ -98,6 +105,26 @@ export function collect(source: string, tree: Syntax): Symbols {
       if (params?.token.text === '[') {
         for (const param of params.children) local(param, 'parameter', params.end, form);
       }
+      if ((keyword === 'for' || keyword === 'foreach') && target?.token.text === '[' && target.children[0]) {
+        local(target.children[0], 'variable', target.end, form);
+      }
+      if (keyword === 'match' || keyword === 'match-ref') {
+        // Only the result of this case sees its pattern bindings, never a sibling case.
+        for (let i = 2; i < form.children.length; i += 2) {
+          const pattern = form.children[i];
+          const body = form.children[i + 1] ?? form;
+          if (pattern.token.text !== '(') continue;
+          const fields = pattern.children.slice(1);
+          while (fields.length) {
+            const field = fields.pop()!;
+            if (field.token.text === '(') {
+              for (let j = 1; j < field.children.length; j++) fields.push(field.children[j]);
+            } else if (!field.quoted) {
+              local(field, 'variable', pattern.end, body);
+            }
+          }
+        }
+      }
       if ((keyword === 'let' || keyword === 'let-do') && target?.token.text === '[') {
         // A new binding is invisible in its own initializer.
         for (let i = 0; i + 1 < target.children.length; i += 2) {
@@ -110,7 +137,14 @@ export function collect(source: string, tree: Syntax): Symbols {
     }
   }
   for (const binding of result.definitions) {
-    if (!binding.scope) Object.assign(binding, metadata.get(binding.full));
+    if (!binding.scope) {
+      Object.assign(binding, metadata.get(binding.full));
+      result.exported.set(binding.full, binding);
+    } else {
+      const group = result.locals.get(binding.name);
+      if (group) group.push(binding);
+      else result.locals.set(binding.name, [binding]);
+    }
   }
   return result;
 }
@@ -121,22 +155,37 @@ export function namespaces(symbols: Symbols, point: number) {
   return [...new Set(names)];
 }
 
-export function visible(symbols: Symbols, point: number): Map<string, Binding> {
+// In Outer, Inner.f can refer to Outer.Inner.f. Use the same search order
+// for completing a module, navigating to its members, and showing their types.
+export function candidateNames(spaces: string[], name: string) {
+  return spaces.map(ns => ns && name ? ns + '.' + name : ns || name);
+}
+
+export function visible(symbols: Symbols, point: number, qualifier = ''): Map<string, Binding> {
   const entries = new Map<string, Binding>();
-  const space = namespaces(symbols, point);
-  const exported = symbols.definitions.filter(d => !d.scope);
-  for (const item of exported) entries.set(item.full, item);
-  for (const ns of space.reverse()) {
+  const modules = candidateNames(namespaces(symbols, point), qualifier);
+  for (const ns of modules.reverse()) {
     const prefix = ns ? ns + '.' : '';
-    for (const d of exported) if (d.full === prefix + d.name) entries.set(d.name, d);
+    for (const [key, item] of symbols.exported) {
+      if (key === prefix + item.name) entries.set(item.name, item);
+    }
   }
-  for (const d of symbols.definitions) {
-    if (d.scope && contains(d.scope, point)) entries.set(d.name, d);
+  if (!qualifier) {
+    for (const [key, group] of symbols.locals) {
+      const item = group.findLast(d => contains(d.scope!, point));
+      if (item) entries.set(key, item);
+    }
   }
   return entries;
 }
 
 export function resolve(symbols: Symbols, name: string, point: number) {
-  return symbols.definitions.find(d => contains(d.selection, point) && name === d.name)
-    ?? visible(symbols, point).get(name);
+  const locals = symbols.locals.get(name);
+  const local = locals?.find(d => contains(d.selection, point))
+    ?? locals?.findLast(d => contains(d.scope!, point));
+  if (local) return local;
+  for (const key of candidateNames(namespaces(symbols, point), name)) {
+    const item = symbols.exported.get(key);
+    if (item) return item;
+  }
 }

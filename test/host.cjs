@@ -36,12 +36,63 @@ exports.run = async () => {
   };
   const local = await definition(1);
   assert.equal((local.range ?? local.targetRange).start.line, 0);
+  const before = Date.now();
   const project = await definition(4);
+  const cold = Date.now() - before;
+  const times = [];
+  for (let i = 0; i < 5; i++) {
+    const start = Date.now();
+    await definition(4);
+    times.push(Date.now() - start);
+  }
+  console.log('Carp F12 on 51 files (ms), first ' + cold + ', subsequent ' + times.join(', '));
+  const library = project.uri ?? project.targetUri;
+  const libraryText = fs.readFileSync(library.fsPath, 'utf8');
+  fs.writeFileSync(library.fsPath, '; external edit\n' + libraryText);
+  async function definitionLine() {
+    const loc = await definition(4);
+    return (loc.range ?? loc.targetRange).start.line;
+  }
+  for (let i = 0; i < 60 && await definitionLine() !== 1; i++) {
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  assert.equal(await definitionLine(), 1, 'external edit invalidates the index');
+  const imported = await vscode.workspace.openTextDocument(library);
+  const insert = new vscode.WorkspaceEdit();
+  insert.insert(library, pos(0, 0), '; unsaved edit\n');
+  assert.ok(await vscode.workspace.applyEdit(insert));
+  assert.ok(imported.isDirty);
+  assert.equal(await definitionLine(), 2, 'unsaved buffer wins over disk');
+  await imported.save();
   assert.match((project.uri ?? project.targetUri).path, /library\.carp$/);
   const core = await definition(2);
   const ref = await vscode.workspace.openTextDocument(core.uri ?? core.targetUri);
   assert.match(ref.getText(), /配列の長さ/);
   assert.match(ref.getText(), /length of the array/);
+  const scopes = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(root, 'scopes.carp'));
+  const jump = (line, column) => run('vscode.executeDefinitionProvider', scopes.uri, pos(line, column));
+  for (const [line, column, targetLine, targetColumn] of [
+    [1, 23, 1, 6], [2, 21, 2, 15], [2, 34, 0, 5], [3, 61, 3, 40],
+  ]) {
+    const [hit] = await jump(line, column);
+    const found = (hit.range ?? hit.targetRange).start;
+    assert.ok(found.isEqual(pos(targetLine, targetColumn)), 'binding on ' + line + ' at ' + column);
+  }
+  const overloads = await jump(6, 3);
+  assert.deepEqual(overloads.map(loc => (loc.uri ?? loc.targetUri).path).sort(),
+    ['/Array.length.md', '/String.length.md']);
+  const docs = (await run('vscode.executeHoverProvider', scopes.uri, pos(6, 3)))
+    .flatMap(h => h.contents.map(c => c.value ?? c)).join('\n');
+  assert.match(docs, /Array\.length/);
+  assert.match(docs, /String\.length/);
+  const mid = await run('vscode.executeCompletionItemProvider', scopes.uri, pos(7, 12));
+  const str = mid.items.find(i => i.label === 'String' && i.kind === vscode.CompletionItemKind.Module);
+  assert.ok(str, 'nested module completion');
+  assert.equal((str.range.replacing ?? str.range).end.character, 12);
+  const params = async (line, column) =>
+    (await run('vscode.executeSignatureHelpProvider', scopes.uri, pos(line, column))).signatures[0].parameters;
+  assert.equal((await params(8, 18)).length, 1, 'rest parameter');
+  assert.equal((await params(11, 9)).length, 2, 'multi-line parameter list');
   const outline = await run('vscode.executeDocumentSymbolProvider', uri);
   assert.ok(outline.some(s => s.name === 'greet'));
   const edits = await run('vscode.executeFormatDocumentProvider', uri, { insertSpaces: true, tabSize: 2 });

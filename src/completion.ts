@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
-import { Catalog, Entry, Language, callAt, keywords, language, links, parameterLabels, qualified } from './catalog';
+import { Catalog, Entry, Language, callAt, groupRest, keywords, language, links, parameterLabels, qualified } from './catalog';
 import { Syntax, completionSpan, parse, tokenAt } from './syntax';
-import { Binding, Symbols, SymbolKind, collect, namespaces, resolve, visible } from './symbols';
+import { Binding, Symbols, SymbolKind, candidateNames, collect, namespaces, resolve, visible } from './symbols';
 
 export const japanese = /^ja(?:-|$)/i.test(vscode.env.language);
 export const ui = (en: string, ja: string) => japanese ? ja : en;
@@ -19,7 +19,11 @@ export function snapshot(document: vscode.TextDocument) {
   if (known?.version === document.version) return known;
   const source = document.getText();
   const tree = parse(source);
-  const result = { version: document.version, tree, symbols: collect(source, tree) };
+  let symbols: Symbols | undefined;
+  const result = {
+    version: document.version, tree,
+    get symbols() { return symbols ??= collect(source, tree); },
+  };
   cache.set(document, result);
   return result;
 }
@@ -79,21 +83,27 @@ export class Assistance implements vscode.CompletionItemProvider, vscode.HoverPr
       item.documentation = documentation;
       items.set(name, item);
     };
-    for (const [key, binding] of visible(symbols, at)) {
-      if (!key.startsWith(span.qualifier)) continue;
-      const name = key.slice(span.qualifier.length);
-      if (!name.includes('.') && name.startsWith(span.prefix)) {
+    const qualifier = span.qualifier.slice(0, -1);
+    for (const [name, binding] of visible(symbols, span.start, qualifier)) {
+      if (name.startsWith(span.prefix)) {
         add(name, kinds[binding.kind], binding.annotation || binding.signature,
           binding.documentation || binding.annotation ? localDescription(binding) : undefined);
       }
     }
-    const spaces = span.qualifier ? [span.qualifier.slice(0, -1)] : namespaces(symbols, at);
+    const spaces = candidateNames(namespaces(symbols, span.start), qualifier);
     for (const ns of spaces) {
       for (const [name, entry] of this.catalog.members.get(ns) ?? []) {
         if (!name.startsWith(span.prefix) || items.has(name)) continue;
         const kind = !entry || entry.kind === 'module' ? vscode.CompletionItemKind.Module :
           entry.kind === 'def' ? vscode.CompletionItemKind.Constant : vscode.CompletionItemKind.Function;
-        add(name, kind, entry?.signature || 'Module', entry && description(entry, lang));
+        const options = entry ? this.catalog.lookupAll(name, spaces) : [];
+        if (options.length > 1) {
+          const sources = options.map(qualified).join(' · ');
+          const docs = options.map(e => description(e, lang).value).join('\n\n---\n\n');
+          add(name, kind, sources, new vscode.MarkdownString(docs));
+        } else {
+          add(name, kind, entry?.signature || 'Module', entry && description(entry, lang));
+        }
       }
     }
     if (!span.qualifier) {
@@ -111,10 +121,10 @@ export class Assistance implements vscode.CompletionItemProvider, vscode.HoverPr
     if (t?.kind !== 'atom') return;
     const lang = docsLanguage(doc.uri);
     const range = new vscode.Range(doc.positionAt(t.start), doc.positionAt(t.end));
-    const binding = resolve(symbols, t.text, at);
+    const binding = resolve(symbols, t.text, t.start);
     if (binding) return new vscode.Hover(localDescription(binding), range);
-    const entry = this.catalog.lookup(t.text, namespaces(symbols, at));
-    if (entry) return new vscode.Hover(description(entry, lang), range);
+    const entries = this.catalog.lookupAll(t.text, namespaces(symbols, t.start));
+    if (entries.length) return new vscode.Hover(entries.map(e => description(e, lang)), range);
     const hint = keyword(t.text, lang);
     if (hint) return new vscode.Hover(new vscode.MarkdownString().appendText(hint), range);
   }
@@ -125,28 +135,30 @@ export class Assistance implements vscode.CompletionItemProvider, vscode.HoverPr
     if (!call) return;
     const { text, start } = call.head;
     const local = resolve(symbols, text, start);
-    const entry = local ? undefined : this.catalog.lookup(text, namespaces(symbols, start));
-    let params: string[];
-    if (entry) {
-      params = parameterLabels(entry.usage, entry.signature);
-    } else if (local && (local.kind === 'function' || local.kind === 'macro')) {
-      const list = parse(local.signature).forms[0]?.children[2];
-      if (list?.token.text !== '[') return;
-      params = list.children.map(f => f.token.text);
-    } else return;
-    if (!params.length) return;
-    let label = '(' + text;
-    const parameters = params.map(param => {
-      const start = label.length + 1;
-      label += ' ' + param;
-      return new vscode.ParameterInformation([start, label.length]);
-    });
-    const info = new vscode.SignatureInformation(label + ')',
-      entry ? description(entry, docsLanguage(doc.uri)) : local && localDescription(local));
-    info.parameters = parameters;
     const help = new vscode.SignatureHelp();
-    help.signatures = [info];
-    help.activeParameter = Math.min(call.index, params.length - 1);
+    function add(name: string, params: string[], docs: vscode.MarkdownString) {
+      if (!params.length) return;
+      let label = '(' + name;
+      const parameters = params.map(param => {
+        const offset = label.length + 1;
+        label += ' ' + param;
+        return new vscode.ParameterInformation([offset, label.length]);
+      });
+      const info = new vscode.SignatureInformation(label + ')', docs);
+      info.parameters = parameters;
+      help.signatures.push(info);
+    }
+    if (local) {
+      if (local.parameters) add(text, groupRest(local.parameters), localDescription(local));
+    } else {
+      const entries = this.catalog.lookupAll(text, namespaces(symbols, start));
+      const lang = docsLanguage(doc.uri);
+      for (const e of entries) {
+        add(entries.length > 1 ? qualified(e) : text, parameterLabels(e.usage, e.signature), description(e, lang));
+      }
+    }
+    if (!help.signatures.length) return;
+    help.activeParameter = Math.min(call.index, help.signatures[0].parameters.length - 1);
     help.activeSignature = 0;
     return help;
   }

@@ -9,6 +9,26 @@ async function main() {
     const project = path.join(root, 'project');
     fs.mkdirSync(project);
     fs.writeFileSync(path.join(project, 'library.carp'), '(defmodule Tools (defn twice [n] (+ n n)))\n');
+    // A real multi-file lookup should exercise both the disk index and the open-buffer overlay.
+    for (let i = 0; i < 48; i++) {
+      const functions = Array.from({ length: 50 }, (_, n) => '(defn f' + n + ' [x] (+ x ' + n + '))');
+      fs.writeFileSync(path.join(project, 'group-' + i + '.carp'),
+        '(defmodule Group' + i + '\n' + functions.join('\n') + ')\n');
+    }
+    fs.writeFileSync(path.join(project, 'scopes.carp'), [
+      '(def i 99)',
+      '(for [i 0 8] (println* i))',
+      '(match m (Just i) (f i) (Nothing) i)',
+      '(defmodule Outer (defmodule Inner (defn local [n] n)) (Inner.local 2))',
+      '(use String)',
+      '(use Array)',
+      '(length &s)',
+      '(Dynamic.Str.length s)',
+      '(and true false true)',
+      '(defn multi [a ; first argument',
+      '             b] (+ a b))',
+      '(multi 1 2)',
+    ].join('\n'));
     fs.writeFileSync(path.join(project, 'main.carp'), [
       '(defn greet [name] name)',
       '(greet "Carp")',

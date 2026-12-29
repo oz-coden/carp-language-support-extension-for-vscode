@@ -44,6 +44,7 @@ export const keywords: Record<string, [string, string]> = {
   register: ['Register an external symbol.', '外部のシンボルを登録します。'],
   'register-type': ['Register an external type.', '外部の型を登録します。'],
   for: ['Loop over a range with an optional step.', '範囲と任意の増分を指定して繰り返します。'],
+  foreach: ['Loop over the elements of an array.', '配列の各要素に対して処理を繰り返します。'],
   break: ['Exit a loop.', 'ループから抜けます。'],
   ref: ['Borrow a value. Use &value as shorthand.', '値を借用します。短縮形は &value です。'],
   copy: ['Make a copy from a reference.', '参照から値を複製します。'],
@@ -107,11 +108,14 @@ export class Catalog {
     }
   }
 
-  lookup(name: string, spaces: string[]) {
+  // Carp resolves overloads by type. Without type inference every imported match matters.
+  lookupAll(name: string, spaces: string[]) {
+    const result: Entry[] = [];
     for (const ns of spaces) {
       const entry = this.all.get(ns ? ns + '.' + name : name);
-      if (entry) return entry;
+      if (entry) result.push(entry);
     }
+    return result;
   }
 }
 
@@ -135,10 +139,17 @@ export function callAt(tree: Syntax, position: number) {
   return { head, index };
 }
 
+// :rest marks all remaining arguments. It is not a parameter of its own.
+export function groupRest(parameters: string[]) {
+  const rest = parameters.indexOf(':rest');
+  if (rest < 0 || rest + 1 === parameters.length) return parameters;
+  return [...parameters.slice(0, rest), parameters.slice(rest).join(' ')];
+}
+
 export function parameterLabels(usage: string, signature: string) {
   const form = parse(usage || signature).forms[0];
   if (form?.token.text !== '(') return [];
-  if (usage) return form.children.slice(1).map(f => usage.slice(f.start, f.end));
+  if (usage) return groupRest(form.children.slice(1).map(f => usage.slice(f.start, f.end)));
   if (form.children[0]?.token.text !== 'Fn') return [];
   return (form.children[1]?.children ?? []).map(f => signature.slice(f.start, f.end));
 }

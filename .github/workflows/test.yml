@@ -12,6 +12,10 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        vscode: ['1.96.0', stable]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -22,6 +26,8 @@ jobs:
       - run: npm test
       - run: npm run package
       - name: Test the packaged extension in VS Code
+        env:
+          VSCODE_VERSION: ${{ matrix.vscode }}
         run: |
           unzip -q carp-*.vsix -d "$RUNNER_TEMP/package"
           CARP_EXTENSION_DIR="$RUNNER_TEMP/package/extension" xvfb-run -a node test/run-host.cjs

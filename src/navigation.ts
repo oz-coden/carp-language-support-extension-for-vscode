@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import { Catalog } from './catalog';
 import { referenceUri, snapshot } from './completion';
-import { Binding, SymbolKind, collect, namespaces, resolve } from './symbols';
+import { SymbolKind, candidateNames, collect, namespaces, resolve } from './symbols';
 import { Span, parse, tokenAt } from './syntax';
 
 const kinds: Record<SymbolKind, vscode.SymbolKind> = {
@@ -27,62 +27,114 @@ export function outline(doc: vscode.TextDocument) {
   return roots;
 }
 
-// Search only on demand. Never open every file in the workspace as an editor document.
-async function findInProject(doc: vscode.TextDocument, candidates: string[], cancel: vscode.CancellationToken) {
-  const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
-  if (!folder) return [];
-  const found: vscode.Location[] = [];
-  const seen = new Set([doc.uri.toString()]);
-  function add(uri: vscode.Uri, definitions: Binding[], positionAt: (n: number) => vscode.Position) {
-    for (const d of definitions) {
-      if (!d.scope && candidates.includes(d.full)) {
-        found.push(new vscode.Location(uri, new vscode.Range(positionAt(d.selection.start), positionAt(d.selection.end))));
-      }
+// Keep a compact list of declarations, never an unopened document's syntax tree.
+type FileSymbols = Map<string, vscode.Range[]>;
+
+function indexFile(text: string): FileSymbols {
+  const symbols = new Map<string, vscode.Range[]>();
+  let line = 0, start = 0, newline = text.indexOf('\n');
+  for (const d of collect(text, parse(text)).definitions) {
+    if (d.scope) continue;
+    while (newline >= 0 && newline < d.selection.start) {
+      line++;
+      start = newline + 1;
+      newline = text.indexOf('\n', start);
     }
+    const locations = symbols.get(d.full) ?? [];
+    locations.push(new vscode.Range(line, d.selection.start - start, line, d.selection.end - start));
+    symbols.set(d.full, locations);
   }
-  for (const other of vscode.workspace.textDocuments) {
-    if (other.languageId !== 'carp' || seen.has(other.uri.toString()) ||
-      vscode.workspace.getWorkspaceFolder(other.uri)?.uri.toString() !== folder.uri.toString()) continue;
-    seen.add(other.uri.toString());
-    add(other.uri, snapshot(other).symbols.definitions, n => other.positionAt(n));
-  }
-  const files = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, '**/*.carp'),
-    '**/{.git,node_modules,.vscode-test,out,build}/**', 200, cancel);
-  for (let start = 0; start < files.length && !cancel.isCancellationRequested; start += 6) {
-    await Promise.all(files.slice(start, start + 6).map(async uri => {
-      if (seen.has(uri.toString())) return;
-      try {
-        const stat = await vscode.workspace.fs.stat(uri);
-        if (stat.size > 512 * 1024 || (stat.type & vscode.FileType.SymbolicLink)) return;
-        const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
-        if (cancel.isCancellationRequested || !text.includes(candidates[0].split('.').at(-1)!)) return;
-        add(uri, collect(text, parse(text)).definitions, n => {
-          const lines = text.slice(0, n).split('\n');
-          return new vscode.Position(lines.length - 1, lines.at(-1)!.length);
-        });
-      } catch {
-        // A file may disappear or become unreadable during a workspace search.
-      }
-    }));
-  }
-  return found;
+  return symbols;
 }
 
-export class Navigation implements vscode.DefinitionProvider {
-  constructor(private readonly catalog: Catalog) {}
+const fileLimit = 200;
+const sizeLimit = 512 * 1024;
+
+export class Navigation implements vscode.DefinitionProvider, vscode.Disposable {
+  private readonly cache = new Map<string, Promise<FileSymbols | undefined>>();
+  private readonly watcher = vscode.workspace.createFileSystemWatcher('**/*.carp');
+  private readonly invalidate = (uri: vscode.Uri) => this.cache.delete(uri.toString());
+  private readonly saved = vscode.workspace.onDidSaveTextDocument(doc => this.invalidate(doc.uri));
+
+  constructor(private readonly catalog: Catalog) {
+    this.watcher.onDidChange(this.invalidate);
+    this.watcher.onDidCreate(this.invalidate);
+    this.watcher.onDidDelete(this.invalidate);
+  }
+
+  dispose() {
+    this.watcher.dispose();
+    this.saved.dispose();
+    this.cache.clear();
+  }
+
+  private async read(uri: vscode.Uri) {
+    const stat = await vscode.workspace.fs.stat(uri);
+    if (stat.size > sizeLimit || stat.type !== vscode.FileType.File) return;
+    const bytes = await vscode.workspace.fs.readFile(uri);
+    if (bytes.length > sizeLimit) return;
+    return indexFile(new TextDecoder().decode(bytes));
+  }
+
+  private async onDisk(uri: vscode.Uri) {
+    const key = uri.toString();
+    let pending = this.cache.get(key);
+    if (!pending) {
+      if (this.cache.size >= fileLimit) this.cache.delete(this.cache.keys().next().value!);
+      pending = this.read(uri);
+      this.cache.set(key, pending);
+    }
+    try {
+      return await pending;
+    } catch {
+      // Do not cache transient read failures.
+      if (this.cache.get(key) === pending) this.cache.delete(key);
+    }
+  }
+
+  private async findInProject(doc: vscode.TextDocument, names: string[], cancel: vscode.CancellationToken) {
+    const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
+    if (!folder) return [];
+    const matches = new Map(names.map(name => [name, [] as vscode.Location[]]));
+    const seen = new Set([doc.uri.toString()]);
+    // Always overlay unsaved buffers on the disk index.
+    for (const other of vscode.workspace.textDocuments) {
+      if (other.languageId !== 'carp' || seen.has(other.uri.toString()) ||
+        vscode.workspace.getWorkspaceFolder(other.uri)?.uri.toString() !== folder.uri.toString()) continue;
+      seen.add(other.uri.toString());
+      for (const d of snapshot(other).symbols.definitions) {
+        if (!d.scope) matches.get(d.full)?.push(new vscode.Location(other.uri, rangeOf(other, d.selection)));
+      }
+    }
+    const files = await vscode.workspace.findFiles(new vscode.RelativePattern(folder, '**/*.carp'),
+      '**/{.git,node_modules,.vscode-test,out,build}/**', fileLimit, cancel);
+    for (let start = 0; start < files.length && !cancel.isCancellationRequested; start += 6) {
+      await Promise.all(files.slice(start, start + 6).map(async uri => {
+        if (seen.has(uri.toString())) return;
+        const index = await this.onDisk(uri);
+        if (index && !cancel.isCancellationRequested) {
+          for (const [key, locations] of matches) {
+            for (const range of index.get(key) ?? []) locations.push(new vscode.Location(uri, range));
+          }
+        }
+      }));
+    }
+    return [...matches.values()].find(group => group.length) ?? [];
+  }
 
   async provideDefinition(doc: vscode.TextDocument, position: vscode.Position, cancel: vscode.CancellationToken) {
     const { tree, symbols } = snapshot(doc);
     const at = doc.offsetAt(position);
     const token = tokenAt(tree, at);
     if (token?.kind !== 'atom') return;
-    const local = resolve(symbols, token.text, at);
+    const local = resolve(symbols, token.text, token.start);
     if (local) return new vscode.Location(doc.uri, rangeOf(doc, local.selection));
-    const space = namespaces(symbols, at);
-    const matches = await findInProject(doc, space.map(ns => ns ? ns + '.' + token.text : token.text), cancel);
-    if (cancel.isCancellationRequested) return;
+    const space = namespaces(symbols, token.start);
+    const version = doc.version;
+    const matches = await this.findInProject(doc, candidateNames(space, token.text), cancel);
+    if (cancel.isCancellationRequested || doc.version !== version || doc.isClosed) return;
     if (matches.length) return matches;
-    const entry = this.catalog.lookup(token.text, space);
-    if (entry) return new vscode.Location(referenceUri(entry), new vscode.Position(0, 0));
+    const entries = this.catalog.lookupAll(token.text, space);
+    return entries.map(entry => new vscode.Location(referenceUri(entry), new vscode.Position(0, 0)));
   }
 }

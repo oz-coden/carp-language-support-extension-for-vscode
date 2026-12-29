@@ -126,8 +126,10 @@ export function completionSpan(syntax: Syntax, offset: number) {
   const prefix = word?.text.slice(0, offset - word.start) ?? '';
   if (/^-?\d/.test(prefix)) return;
   const dot = prefix.lastIndexOf('.');
+  const nextDot = word?.text.indexOf('.', prefix.length) ?? -1;
   return {
     qualifier: prefix.slice(0, dot + 1), prefix: prefix.slice(dot + 1),
-    start: offset - (prefix.length - dot - 1), end: word?.end ?? offset,
+    start: offset - (prefix.length - dot - 1),
+    end: word && nextDot >= 0 ? word.start + nextDot : word?.end ?? offset,
   };
 }
